@@ -77,8 +77,10 @@ WHATSAPP = ("🟢", "WhatsApp", "winget:9NKSQGP7F2NH", "", "Cài từ Microsoft 
 CAIWINDAO = ("🧰", "Tiện ích cài Win dạo", r"github:minhhaibuitt/Caiwindao@caiwindao|^Tien\.ich\.cai\.Win\.dao\.v[\d.]+\.exe$", "autopw=haido",
              "Tool cài Win dạo của Hải Đỗ - luôn tải bản mới nhất, mở xong tự nhập mật khẩu")
 # Tiện ích văn phòng (Hải Đỗ): file mới nhất trong bản phát hành "vanphong" (tool đó tự đọc version.txt cùng chỗ)
-VANPHONG = ("🧾", "Tiện ích văn phòng", r"github:minhhaibuitt/Caiwindao@vanphong|^Tien\.ich\.van\.phong\.v[\d.]+\.exe$", "",
-            "Tiện ích văn phòng của Hải Đỗ - luôn tải bản mới nhất")
+VANPHONG_OLD = r"github:minhhaibuitt/Caiwindao@vanphong|^Tien\.ich\.van\.phong\.v[\d.]+\.exe$"
+# bản TEST: Tiện ích văn phòng AIO (bản phát hành "tienichvanphong", tool đó tự đọc version.txt cùng chỗ)
+VANPHONG = ("🧾", "Tiện ích văn phòng", r"github:minhhaibuitt/Caiwindao@tienichvanphong|^Tien\.ich\.van\.phong\.AIO\.v[\d.]+\.exe$", "",
+            "Tiện ích văn phòng AIO của Hải Đỗ (cài Office, font, add-in Word/Excel...) - luôn tải bản mới nhất")
 # Nhóm gỡ phần mềm cứng đầu (v3.2). codeberg: giống github: (Forgejo có API phát hành giống GitHub)
 HIBIT = ("🧹", "HiBit Uninstaller", "winget:HiBitSoftware.HiBitUninstaller", "", "")
 MACRO_CLEANER = ("🧾", "Office Macro Cleaner", r"codeberg:yansuogaming/docm-remove|OfficeMacroCleaner.*portable.*\.(exe|zip|rar|7z)$", "pass=123",
@@ -96,7 +98,8 @@ TOOLS_3U = ("📱", "3uTools (64-bit)", r"page:https://www.3u.com/|https?://dl\.
             "Quản lý iPhone / iPad, flash iOS - luôn lấy bản 64-bit mới nhất trên trang chủ 3u.com")
 # Transub-Player bản Việt hóa của Duy Anh: lấy bản PORTABLE (.zip) trong bản phát hành mới nhất của repo fork (v4.4)
 TRANSUB_OLD = r"github:laocuumon1982-cpu/Transub-Player|win-x64-setup\.exe$"
-TRANSUB = ("🎬", "Transub-Player", r"github:laocuumon1982-cpu/Transub-Player|win-x64\.zip$", "",
+TRANSUB_LATEST = r"github:laocuumon1982-cpu/Transub-Player|win-x64\.zip$"
+TRANSUB = ("🎬", "Transub-Player", r"github:laocuumon1982-cpu/Transub-Player@build-7|win-x64\.zip$", "",
            "Trình xem phim tự dịch phụ đề sang tiếng Việt (bản của Duy Anh) - bản portable")
 # Nhóm đọc chữ thành giọng nói & phụ đề (v4.0)
 LAZIBOOK = ("📚", "LaziBook", "winget:9N2X9BM8R5P9", "", "Đọc truyện, nghe sách nói giọng Việt (EPUB, PDF, Word, truyện tranh) - Microsoft Store")
@@ -107,6 +110,27 @@ TTS_SUB = ("TTS & SUB", [
     LAZIBOOK,
     VIENEU,
 ])
+# ---- bản TEST: phần mềm mới từ GitHub / trang chủ (ưu tiên bản portable x64)
+PDFCRAFT = ("📕", "PdfCraft", r"github:storytold/pdfcraft|windows-x64-portable\.zip$", "", "ArtCraft - đọc & sửa PDF, bản portable")
+PHOTOCRAFT = ("🖌️", "PhotoCraft", r"github:storytold/photocraft|windows-x64-portable\.zip$", "", "Sửa ảnh (ArtCraft), bản portable")
+PATCHY = ("🎨", "Patchy", r"github:SethRobinson/Patchy|^PatchyWindowsNoInstaller\.zip$", "", "Sửa ảnh, mở được file PSD của Photoshop - bản portable x64")
+MANGAFORGE = ("📖", "MangaForge", r"github:PhamTienThang2510/MangaForge|^MangaForge-Setup-[\d.]+\.exe$", "",
+              "Dịch truyện tranh sang tiếng Việt (xóa chữ, dịch, chèn chữ) - bản cài, lần đầu mở tự tải model AI")
+MDM = ("⬇️", "Mister Download Manager", r"github:anefzaoui/misterdownloadmanager|-portable\.zip$", "", "Trình tải file / video / torrent - bản portable x64")
+CONCAT = ("✂️", "Concat", r"github:jub0t/Concat|(x86_64|x64)[^/]*setup\.exe$", "", "Dựng video miễn phí (thay CapCut) - bản cài x64")
+CAPCAP = ("🎙️", "CapCap", r"github:notepower2k1/CapCap|^CapCap[^/]*\.zip$", "", "Dịch, lồng tiếng, gắn phụ đề cho video ngắn - bản portable (.zip)")
+VIFASTTTS = ("🗣️", "ViFastTts", r"page:https://tts.vifast.org/|(?:https?://tts\.vifast\.org)?/?downloads/v[\d.]+/vifasttts-desktop-windows-x64\.zip", "",
+             "Đọc văn bản giọng Việt, chạy offline - bản portable x64 (trang tts.vifast.org)")
+PYVIDEOTRANS = ("🎞️", "pyVideoTrans", "open:https://github.com/jianchang512/pyvideotrans/releases", "",
+                "Dịch video + lồng tiếng + phụ đề - gói Windows ~2,7 GB (.7z), mở trang tải")
+AVL_TOOLS = ("AVL", [
+    ("🥾", "AVL Boot Master", r"page:https://avlbootmaster.badinh.academy/|https?://[^\"'\s<>]+/AVLBootMaster-[\d.]+-x64\.zip", "", "Quản lý menu boot (badinh.academy) - portable x64"),
+    ("⬇️", "AVL Download Master", r"page:https://avldownloadmaster.badinh.academy/|https?://[^\"'\s<>]+/AVLDownloadMaster-[\d.]+-win-x64\.zip", "", "Trình tải file (badinh.academy) - portable x64"),
+    ("🧩", "AVL Driver Master", r"page:https://avldrivermaster.badinh.academy/|[^\"'\s<>]*/releases/[\d.]+/AVLDriverMaster_x64_\d+\.zip", "", "Cài / sao lưu driver (badinh.academy) - portable x64"),
+    ("🔬", "AVL Hardware Master", r"page:https://avlhardwaremaster.badinh.academy/|https?://[^\"'\s<>]+/AVLHardwareMaster-[\d.]+-win-x64\.zip", "", "Xem thông tin phần cứng (badinh.academy) - portable x64"),
+    ("🧹", "AVL Uninstaller Master", r"page:https://avluninstallermaster.badinh.academy/|[^\"'\s<>]*/downloads/AVLUninstallerMaster-[\d.]+-win-x64\.zip", "", "Gỡ phần mềm sạch (badinh.academy) - portable x64"),
+])
+GFX_GROUP = "ĐỒ HỌA - ẢNH"
 PICVIEW = ("🖼️", "PicView", "winget:Ruben2776.PicView", "", "Cài vào ổ C và tự đặt làm trình xem ảnh mặc định")
 FONT_PACK = "https://github.com/minhhaibuitt/Caiwindao/releases/download/Tonghop/fontchu.zip"     # bộ font đầy đủ (VNI, TCVN3, SVN...)
 
@@ -261,28 +285,36 @@ DEFAULT_GROUPS = [     # (tên nhóm, cột, [nút...]) - thứ tự trong cột
         TRANSUB,
         ("🎬", "VLC Media Player", "winget:VideoLAN.VLC", "", ""),
         ("🎬", "K-Lite Codec Pack", "winget:CodecGuide.K-LiteCodecPack.Standard", "", ""),
+        CONCAT,
     ]),
     ("TTS & SUB", 1, [
         ("📚", "LaziBook", "winget:9N2X9BM8R5P9", "", "Đọc truyện, nghe sách nói giọng Việt (EPUB, PDF, Word, truyện tranh) - Microsoft Store"),
         ("🗣️", "VieNeu-TTS", r"github:pnnbao97/VieNeu-TTS|_x64-setup\.exe$", "", "Chuyển văn bản thành giọng nói tiếng Việt (bản mới nhất từ GitHub)"),
         ("🎞️", "CIT Voice Studio", r"github:Cuongyd196/cit-voice-studio|win-x86_64\.exe$", "", ""),
         ("🎞️", "Subtitle Translator", r"github:rockbenben/subtitle-translator|x64_portable\.exe$", "", ""),
+        VIFASTTTS,
+        CAPCAP,
+        PYVIDEOTRANS,
     ]),
+    (GFX_GROUP, 1, [PHOTOCRAFT, PATCHY, MANGAFORGE]),
+    (AVL_TOOLS[0], 1, AVL_TOOLS[1]),
     ("TIỆN ÍCH", 1, [
         ("🔎", "Everything", "winget:voidtools.Everything", "", "Tìm file siêu nhanh"),
         ("📸", "ShareX", "winget:ShareX.ShareX", "", "Chụp màn hình"),
         ("🛠️", "Snappy Driver Installer", "winget:GlennDelahoy.SnappyDriverInstallerOrigin", "", ""),
         ("🎞️", "YouTube Downloader", r"github:duckmartians/YouTube_Downloader|windows\.zip$", "", ""),
+        MDM,
         CAIWINDAO,
     ]),
     ("MICROSOFT OFFICE", 2, [
         ("🏢", "MS Office", "office:", "", "Cài Office 2016 / 2019 / 2021 / 2024 / 365 chính chủ từ Microsoft (Online hoặc Offline)"),
-        ("🧾", "Tiện ích văn phòng", r"github:minhhaibuitt/Caiwindao@vanphong|^Tien\.ich\.van\.phong\.v[\d.]+\.exe$", "", "Tiện ích văn phòng của Hải Đỗ - luôn tải bản mới nhất"),
+        VANPHONG,
     ]),
     ("ARTCRAFT OFFICE", 2, [
         ("📝", "WordCraft", r"github:storytold/wordcraft|windows-x64-portable\.zip$", "", "ArtCraft - soạn thảo văn bản, bản portable"),
         ("📊", "GridCraft", r"github:storytold/gridcraft|windows-x64-portable\.zip$", "", "ArtCraft - bảng tính, bản portable"),
         ("📽️", "DeckCraft", r"github:storytold/deckcraft|windows-x64-portable\.zip$", "", "ArtCraft - trình chiếu, bản portable"),
+        PDFCRAFT,
     ]),
     ("OFFICE", 2, [
         ("📝", "LibreOffice", "winget:TheDocumentFoundation.LibreOffice", "", ""),
@@ -336,16 +368,77 @@ DEFAULT_GROUPS = [     # (tên nhóm, cột, [nút...]) - thứ tự trong cột
         ("🎮", "DirectX Runtime", "winget:Microsoft.DirectX", "", ""),
     ]),
 ]
-DEFAULT_GPOS = {"KHO PHẦN MỀM": 0, "ACTIVE": 1, "MICROSOFT OFFICE": 2, "ARTCRAFT OFFICE": 3, "OFFICE": 4, "VĂN PHÒNG - PDF": 5, "BỘ GÕ TIẾNG VIỆT": 6, "NÉN - GIẢI NÉN": 7, "ĐA PHƯƠNG TIỆN": 8, "TRÌNH DUYỆT WEB": 9, "NHẮN TIN - HỌP": 10, "HỖ TRỢ TỪ XA": 11, "THƯ VIỆN HỆ THỐNG": 12, "TIỆN ÍCH": 13, "GIẢ LẬP ANDROID": 14, "LẬP TRÌNH": 15, "UNINSTALLER TOOL": 16, "TTS & SUB": 17}     # vị trí ở kiểu Lưới
+DEFAULT_GPOS = {"KHO PHẦN MỀM": 0, "ACTIVE": 1, "MICROSOFT OFFICE": 2, "ARTCRAFT OFFICE": 3, "OFFICE": 4, "VĂN PHÒNG - PDF": 5, "BỘ GÕ TIẾNG VIỆT": 6, "NÉN - GIẢI NÉN": 7, "ĐA PHƯƠNG TIỆN": 8, "TRÌNH DUYỆT WEB": 9, "NHẮN TIN - HỌP": 10, "HỖ TRỢ TỪ XA": 11, "THƯ VIỆN HỆ THỐNG": 12, "TIỆN ÍCH": 13, "GIẢ LẬP ANDROID": 14, "LẬP TRÌNH": 15, "UNINSTALLER TOOL": 16, "TTS & SUB": 17, "ĐỒ HỌA - ẢNH": 18, "AVL": 19}     # vị trí ở kiểu Lưới
 DEFAULT_FIT_N = 5
 # v5.10: vị trí nhóm mặc định (kiểu Tự vừa màn hình, 5 cột) theo hình mẫu của Duy Anh - trái qua phải, trên xuống dưới
 LAYOUT_510 = [
     ["MICROSOFT OFFICE", "ARTCRAFT OFFICE", "OFFICE", "VĂN PHÒNG - PDF", "BỘ GÕ TIẾNG VIỆT"],
-    ["TRÌNH DUYỆT WEB", "HỖ TRỢ TỪ XA", "NHẮN TIN - HỌP"],
+    ["TRÌNH DUYỆT WEB", "HỖ TRỢ TỪ XA", "NHẮN TIN - HỌP", "ĐỒ HỌA - ẢNH"],
     ["ĐA PHƯƠNG TIỆN", "TTS & SUB", "UNINSTALLER TOOL"],
-    ["GIẢ LẬP ANDROID", "LẬP TRÌNH", "THƯ VIỆN HỆ THỐNG"],
+    ["GIẢ LẬP ANDROID", "LẬP TRÌNH", "THƯ VIỆN HỆ THỐNG", "AVL"],
     ["NÉN - GIẢI NÉN", "TIỆN ÍCH", "ACTIVE", "KHO PHẦN MỀM"],
 ]
+
+# ---------------------------------------------------------------- bản TEST: menu chuột phải (ghi HKLM\SOFTWARE\Classes, tool chạy quyền Admin)
+_PS_ELEV = 'powershell.exe -WindowStyle Hidden -NoProfile -Command "Start-Process cmd.exe -ArgumentList \'{}\' -Verb RunAs"'
+CTX_ITEMS = [   # (id, nhãn nút, [(khóa dưới Classes, {tên: giá trị}, lệnh hoặc None)])
+    ("own", "🔐 Take Ownership", [
+        ("*\\shell\\WinAIO.TakeOwn", {"": "Take Ownership", "HasLUAShield": "", "NoWorkingDirectory": "", "Position": "middle"},
+         _PS_ELEV.format('/c takeown /f \\"%1\\" && icacls \\"%1\\" /grant *S-1-3-4:F /c /l')),
+        ("Directory\\shell\\WinAIO.TakeOwn", {"": "Take Ownership", "HasLUAShield": "", "NoWorkingDirectory": "", "Position": "middle"},
+         _PS_ELEV.format('/c takeown /f \\"%1\\" /r /d y && icacls \\"%1\\" /grant *S-1-3-4:F /t /c /l /q')),
+    ]),
+    ("cmd", "📟 Mở CMD tại đây (Admin)", [
+        (k + "\\shell\\WinAIO.CmdAdmin", {"MUIVerb": "Mở CMD tại đây (Admin)", "Icon": "cmd.exe", "HasLUAShield": ""},
+         _PS_ELEV.format("/s,/k,pushd,%V")) for k in ("Directory", "Directory\\Background", "Drive")]),
+    ("ps", "🔷 Mở PowerShell tại đây (Admin)", [
+        (k + "\\shell\\WinAIO.PsAdmin", {"MUIVerb": "Mở PowerShell tại đây (Admin)", "Icon": "powershell.exe", "HasLUAShield": ""},
+         _PS_ELEV.format("/s,/c,pushd,%V && start powershell.exe -NoExit")) for k in ("Directory", "Directory\\Background", "Drive")]),
+    ("copyto", "📋 Copy to Folder...", [
+        ("AllFilesystemObjects\\shellex\\ContextMenuHandlers\\{C2FBB630-2971-11D1-A18C-00C04FB68351}", {"": ""}, None)]),
+    ("moveto", "📦 Move to Folder...", [
+        ("AllFilesystemObjects\\shellex\\ContextMenuHandlers\\{C2FBB631-2971-11D1-A18C-00C04FB68351}", {"": ""}, None)]),
+    ("path", "🔗 Sao chép đường dẫn", [
+        ("AllFilesystemObjects\\shell\\windows.copyaspath", {
+            "CanonicalName": "{707C7BC6-685A-4A4D-A275-3966A5A3EFAA}", "CommandStateHandler": "{3B1599F9-E00A-4BBF-AD3E-B3F99FA87779}",
+            "CommandStateSync": "", "Description": "@shell32.dll,-30336", "Icon": "imageres.dll,-5302", "InvokeCommandOnSelection": 1,
+            "MUIVerb": "Sao chép đường dẫn", "VerbHandler": "{f3d06e7c-1e45-4a26-847e-f9fcdee59be0}", "VerbName": "copyaspath"}, None)]),
+    ("rexp", "🔄 Restart Explorer (chuột phải Desktop)", [
+        ("DesktopBackground\\Shell\\WinAIO.RestartExplorer", {"MUIVerb": "Khởi động lại Explorer", "Icon": "explorer.exe", "Position": "Bottom"},
+         'cmd.exe /c taskkill /f /im explorer.exe & start explorer.exe')]),
+    ("hung", "🧊 Đóng app bị treo (chuột phải Desktop)", [
+        ("DesktopBackground\\Shell\\WinAIO.KillHung", {"MUIVerb": "Đóng tất cả ứng dụng bị treo", "Icon": "taskmgr.exe", "Position": "Bottom"},
+         'cmd.exe /c taskkill.exe /f /fi "status eq NOT RESPONDING"')]),
+]
+
+
+def _ps_str(s):
+    return "'" + str(s).replace("'", "''") + "'"
+
+
+def ctx_ps(ids, add=True):
+    """Lệnh PowerShell thêm / gỡ các mục menu chuột phải (dùng .NET Registry nên khóa có dấu * không bị hiểu là ký tự đại diện)."""
+    out = ["$R=[Microsoft.Win32.Registry]::LocalMachine; $B='SOFTWARE\\Classes\\'; $n=0"]
+    for cid, label, keys in CTX_ITEMS:
+        if cid not in ids:
+            continue
+        for path, vals, cmd in keys:
+            if not add:
+                out.append(f"$R.DeleteSubKeyTree($B+{_ps_str(path)},$false); $n++")
+                continue
+            out.append(f"$k=$R.CreateSubKey($B+{_ps_str(path)})")
+            for name, v in vals.items():
+                out.append(f"$k.SetValue({_ps_str(name)},{v if isinstance(v, int) else _ps_str(v)})")
+            out.append("$k.Close()")
+            if cmd:
+                out.append(f"$c=$R.CreateSubKey($B+{_ps_str(path + chr(92) + 'command')}); $c.SetValue('',{_ps_str(cmd)}); "
+                           + ("$c.SetValue('IsolatedCommand'," + _ps_str(cmd) + "); " if "TakeOwn" in path else "") + "$c.Close()")
+            out.append("$n++")
+    out.append("'Đã " + ("thêm" if add else "gỡ") + " ' + $n + ' mục menu chuột phải. Windows 11: các mục nằm trong \"Show more options\" (hoặc bật Menu chuột phải kiểu cũ).'")
+    return "; ".join(out)
+
+
+_CTX_ALL = [c[0] for c in CTX_ITEMS]
 
 # ---------------------------------------------------------------- tiện ích Windows cố định
 # (id, nhóm, nhãn, kiểu, lệnh, cần xác nhận)  kiểu: ps = PowerShell, cmd = cmd /c, open = mở chương trình
@@ -358,6 +451,11 @@ TOOLS = [
     ("faststart", "THIẾT LẬP WINDOWS", "⚡ Tắt Fast Startup", "ps",
      "Set-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Power' HiberbootEnabled 0", ""),
     ("hiber", "THIẾT LẬP WINDOWS", "💤 Tắt ngủ đông", "cmd", "powercfg -h off", ""),
+    ("numlock", "THIẾT LẬP WINDOWS", "🔢 Tự bật Num Lock khi khởi động", "ps",
+     "foreach($k in 'Registry::HKEY_USERS\\.DEFAULT\\Control Panel\\Keyboard','HKCU:\\Control Panel\\Keyboard'){ "
+     "Set-ItemProperty -Path $k -Name InitialKeyboardIndicators -Value '2' -Type String }; "
+     "if(-not [Console]::NumberLock){ (New-Object -ComObject WScript.Shell).SendKeys('{NUMLOCK}') }; "
+     "'Đã bật: Num Lock tự sáng ở màn hình đăng nhập và khi vào Windows'", ""),
     ("tz", "THIẾT LẬP WINDOWS", "🕒 Múi giờ Việt Nam", "cmd", 'tzutil /s "SE Asia Standard Time" && w32tm /resync', ""),
     ("restart_explorer", "THIẾT LẬP WINDOWS", "🔄 Khởi động lại Explorer", "cmd", "taskkill /f /im explorer.exe & start explorer.exe", ""),
     ("arrow_off", "THIẾT LẬP WINDOWS", "🏹 Xóa mũi tên shortcut", "ps",
@@ -378,6 +476,11 @@ TOOLS = [
      "Remove-Item 'HKCU:\\Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}' -Recurse -Force -ErrorAction SilentlyContinue; "
      + ("Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 3; "
         "if(-not (Get-Process explorer -ErrorAction SilentlyContinue)){ Start-Process explorer.exe }") + "; 'Đã trả menu chuột phải về kiểu Windows 11'", ""),
+
+    ("ctx_all", "MENU CHUỘT PHẢI", "➕ Thêm tất cả 8 mục", "ps", ctx_ps(_CTX_ALL), ""),
+    *[("ctx_" + c[0], "MENU CHUỘT PHẢI", c[1], "ps", ctx_ps([c[0]]), "") for c in CTX_ITEMS],
+    ("ctx_del", "MENU CHUỘT PHẢI", "➖ Gỡ các mục đã thêm", "ps", ctx_ps(_CTX_ALL, add=False),
+     "Gỡ các mục Win AIO đã thêm vào menu chuột phải?"),
 
     ("def_off", "MICROSOFT DEFENDER", "⛔ Tắt Real-time Protection", "ps",
      "Set-MpPreference -DisableRealtimeMonitoring $true; Start-Sleep -Seconds 2; "
@@ -588,13 +691,24 @@ def resolve_page(src):
     import requests
     r = requests.get(url.strip(), timeout=20, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130"})
     r.raise_for_status()
+    return _pick_page_link(url.strip(), pat, r.text)
+
+
+def _pick_page_link(url, pat, html):
+    """Lấy link khớp mẫu trong trang (link tương đối thì ghép với địa chỉ trang), chọn bản có số phiên bản lớn nhất."""
+    from urllib.parse import urljoin
     rx = re.compile(pat.strip() or r"https?://[^\"'\s<>]+\.exe", re.I)
-    links = sorted({m.group(0) for m in rx.finditer(r.text)})
+    links = sorted({urljoin(url, m.group(0).replace("\\/", "/")) for m in rx.finditer(html.replace("\\/", "/"))})
     if not links:
         raise RuntimeError(f"Trang {url} không còn link tải khớp mẫu - Admin bấm ✎ để sửa.")
-    best = max(links, key=lambda u: [int(x) for x in re.findall(r"\d+", u.rsplit("/", 1)[-1])] or [0])
-    mv = re.search(r"[vV]?(\d+(?:\.\d+)+)", best.rsplit("/", 1)[-1])
-    return best, mv.group(1) if mv else ""
+
+    def ver(u):            # số phiên bản: trong tên file, không có thì lấy trong đường dẫn (vd .../releases/1.0.0.24/App_x64.zip)
+        name = u.rsplit("/", 1)[-1]
+        m = re.search(r"[vV]?(\d+(?:\.\d+)+)", name) or re.search(r"/[vV]?(\d+(?:\.\d+)+)/", u)
+        return m.group(1) if m else ""
+
+    best = max(links, key=lambda u: ([int(x) for x in ver(u).split(".")] if ver(u) else [0], u))
+    return best, ver(best)
 
 
 def _forge_tree_file(api, repo, pat, hdr):
@@ -1160,6 +1274,14 @@ class Store:
             done.add("v515")
             self.cfg["migrated"] = sorted(done)
             self.save_config(persist=False)
+        if "t519a" not in done:
+            # bản TEST (sau v5.19): Tiện ích văn phòng AIO, Transub build-7, PdfCraft, nhóm ĐỒ HỌA - ẢNH và AVL, app GitHub mới
+            with self.lock:
+                self._t519a()
+                self.commit(persist=False)
+            done.add("t519a")
+            self.cfg["migrated"] = sorted(done)
+            self.save_config(persist=False)
         if "layout510" not in done:
             # v5.10: vị trí nhóm theo hình mẫu (5 cột)
             with self.lock:
@@ -1168,6 +1290,33 @@ class Store:
             done.add("layout510")
             self.cfg["migrated"] = sorted(done)
             self.save_config(persist=False)
+
+    def _t519a(self):
+        db = self.db
+        db.execute("UPDATE apps SET src=?, note=? WHERE src=?", (VANPHONG[2], VANPHONG[4], VANPHONG_OLD))
+        db.execute("UPDATE apps SET src=? WHERE src=?", (TRANSUB[2], TRANSUB_LATEST))
+
+        def grp(name):
+            g = db.execute("SELECT id FROM groups WHERE UPPER(TRIM(name))=? ORDER BY id LIMIT 1", (name.upper(),)).fetchone()
+            return g[0] if g else db.execute("INSERT INTO groups(name, ord, col, gpos) VALUES(?,?,?,?)", (name, 999, 0, 999)).lastrowid
+
+        def add(gname, app):
+            if db.execute("SELECT 1 FROM apps WHERE src=?", (app[2],)).fetchone():
+                return
+            gid = grp(gname)
+            n = db.execute("SELECT COALESCE(MAX(ord),-1)+1 FROM apps WHERE group_id=?", (gid,)).fetchone()[0]
+            db.execute("INSERT INTO apps(group_id, icon, name, src, args, note, ord) VALUES(?,?,?,?,?,?,?)", (gid,) + tuple(app) + (n,))
+
+        add(ARTCRAFT[0] if db.execute("SELECT 1 FROM groups WHERE name=?", (ARTCRAFT[0],)).fetchone() else "ARTCRAFT OFFICE", PDFCRAFT)
+        add("ĐA PHƯƠNG TIỆN", CONCAT)
+        for a in (VIFASTTTS, CAPCAP, PYVIDEOTRANS):
+            add("TTS & SUB", a)
+        add("TIỆN ÍCH", MDM)
+        for a in (PHOTOCRAFT, PATCHY, MANGAFORGE):
+            add(GFX_GROUP, a)
+        for a in AVL_TOOLS[1]:
+            add(AVL_TOOLS[0], a)
+        self._apply_layout510()
 
     def _office53(self):
         """v5.3: bỏ WPS Office; nhóm MICROSOFT OFFICE (MS Office, Tiện ích văn phòng) và OFFICE (LibreOffice, OnlyOffice);
@@ -3797,7 +3946,7 @@ class Api:
              "restore_user", "zalo_backup", "zalo_restore", "browser_backup", "browser_restore", "sha256_file", "iso_download", "wg_upgrades", "wg_upgrade",
              "fix_sfc", "fix_dism", "fix_wu", "fix_store", "fix_printer", "fix_all", "win11_tidy", "font_install", "apps_export",
              "apps_import", "drv_wu_scan", "drv_wu_install", "bench_disk", "bench_cpu", "ventoy_install", "ventoy_copy", "preset_run",
-             "mac_list", "mac_download", "ios_download", "irst_get", "rufus_run", "tools3u_run", "itunes_run", "avl_run", "anhdv_run", "macoffice_dl", "macusb_get",
+             "mac_list", "mac_download", "ios_download", "irst_get", "wifi_get", "rufus_run", "tools3u_run", "itunes_run", "avl_run", "anhdv_run", "macoffice_dl", "macusb_get",
              "lic_key", "lic_cid", "crack_clear", "win_clear_key", "to_volume", "off_remove", "off_tune"}
 
     def set_upg_n(self, n):

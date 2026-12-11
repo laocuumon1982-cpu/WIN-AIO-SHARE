@@ -893,19 +893,37 @@ def iso_files():
 
 # ================================================================ KHO DRIVER IRST (Intel RST / VMD)
 # Máy Intel đời 11 trở lên bật VMD: lúc cài Win không thấy ổ cứng -> chép driver này vào USB, bấm "Load driver".
-IRST_BASE = "https://github.com/laocuumon1982-cpu/WIN-AIO-SHARE/raw/main/drivers/"
+# Bản TEST: 4 bản Intel RST giống Win11 Builder (đọc trang Intel lấy link SetupRST.exe mới nhất, không được thì dùng link dự phòng),
+# tải SetupRST.exe rồi chạy "-extractdrivers" để lấy thư mục driver nạp lúc cài Win. Thêm nút driver Wi-Fi Intel cho IT admin.
+_INTEL_UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+             "Accept": "text/html,application/xhtml+xml,*/*", "Accept-Language": "en-US,en;q=0.9"}
 IRST = [
-    {"ver": "19.5.8.1059.2", "gen": "Intel Core đời 11 - 13", "min": 11, "max": 13, "file": "IntelRstVmd_19.5.8.1059.2_Intel-Gen11-13.zip"},
-    {"ver": "20.2.7.1026", "gen": "Intel Core đời 13 - 15, Core Ultra", "min": 13, "max": 99, "file": "IntelRstVmd_20.2.7.1026-Gen13-15.zip"},
+    {"key": "CoreUltra3", "ver": "21.1.0.1006.2", "gen": "Intel Core Ultra Series 3",
+     "page": "https://www.intel.com/content/www/us/en/download/920456/", "fb": "https://downloadmirror.intel.com/920457/SetupRST.exe"},
+    {"key": "Gen12-15", "ver": "20.4.0.1006.1", "gen": "Intel Core đời 12 - 15 (cả Core Ultra Series 1, 2)",
+     "page": "https://www.intel.com/content/www/us/en/download/930427/intel-rapid-storage-technology-intel-rst-installation-for-12th-to-15th-gen-platforms.html",
+     "fb": "https://downloadmirror.intel.com/930430/SetupRST.exe"},
+    {"key": "Gen10-11", "ver": "18.7.6.1010.3", "gen": "Intel Core đời 10 - 11",
+     "page": "https://www.intel.com/content/www/us/en/download/19512/intel-rapid-storage-technology-driver-installation-software-with-intel-optane-memory-10th-and-11th-gen-platforms.html",
+     "fb": "https://downloadmirror.intel.com/773229/SetupRST.exe"},
+    {"key": "Gen8-9", "ver": "17.11.3.1010.2", "gen": "Intel Core đời 8 - 9",
+     "page": "https://www.intel.com/content/www/us/en/download/19755/intel-rapid-storage-technology-driver-installation-software-with-intel-optane-memory-8th-and-9th-gen-platforms.html",
+     "fb": "https://downloadmirror.intel.com/773230/SetupRST.exe"},
 ]
+WIFI = {"ver": "24.80.0", "date": "20/10/2026",
+        "page": "https://www.intel.com/content/www/us/en/download/18231/intel-proset-wireless-software-and-wi-fi-drivers-for-it-administrators.html",
+        "fb": "https://downloadmirror.intel.com/930341/WiFi-24.80.0-Driver64-Win10-Win11.zip"}
 
 
 def _cpu_gen(name):
-    """(đời CPU Intel, cần IRST?) theo tên CPU - giống cách Tiện ích cài Win dạo nhận biết."""
+    """(đời CPU Intel, cần IRST?) theo tên CPU. Core Ultra: "Ultra1/2/3" theo số đầu của mã (vd Ultra 7 155H -> Ultra1)."""
     if "intel" not in name.lower():
         return None, False
+    m = re.search(r"Ultra\s*X?\d+\s+(\d)\d\d", name, re.I)
+    if m:
+        return "Ultra" + m.group(1), True
     if re.search(r"Core\(TM\)\s*Ultra|Core Ultra", name, re.I):
-        return "Ultra", True
+        return "Ultra1", True
     m = re.search(r"(\d+)(?:st|nd|rd|th)\s+Gen", name, re.I)
     if m:
         g = int(m.group(1))
@@ -916,6 +934,14 @@ def _cpu_gen(name):
         n = m.group(1)
         g = int(n[:2]) if len(n) >= 5 else int(n[:1])
     return g, g >= 11
+
+
+def _irst_fit(gen):
+    if gen is None:
+        return None
+    if isinstance(gen, str):
+        return "CoreUltra3" if gen in ("Ultra3", "Ultra4") else "Gen12-15"
+    return "Gen12-15" if gen >= 12 else "Gen10-11" if gen >= 10 else "Gen8-9" if gen >= 8 else None
 
 
 def irst_info():
@@ -929,14 +955,98 @@ def irst_info():
         except OSError:
             cpu = ""
     gen, need = _cpu_gen(cpu)
-    rows = []
-    for it in IRST:
-        r = dict(it, url=IRST_BASE + it["file"])
-        r["fit"] = bool(need and (gen == "Ultra" and it["max"] == 99 or isinstance(gen, int) and it["min"] <= gen <= it["max"]))
-        rows.append(r)
-    if need and not any(r["fit"] for r in rows):
-        rows[-1]["fit"] = True
-    return {"cpu": cpu, "gen": gen, "need": need, "list": rows}
+    fit = _irst_fit(gen)
+    rows = [dict(key=it["key"], ver=it["ver"], gen=it["gen"], page=it["page"], fit=it["key"] == fit) for it in IRST]
+    g = gen if not isinstance(gen, str) else ("Core Ultra Series " + gen[5:])
+    return {"cpu": cpu, "gen": g, "need": need, "list": rows,
+            "wifi": {"ver": WIFI["ver"], "date": WIFI["date"], "page": WIFI["page"]}}
+
+
+def _intel_link(page, kind, fb):
+    """Đọc trang tải của Intel lấy link mới nhất (giống Win11 Builder). Trả về (link, phiên bản, ghi chú)."""
+    import requests
+    try:
+        html = requests.get(page, headers=_INTEL_UA, timeout=25).text.replace("\\/", "/")
+    except Exception as e:                  # noqa: BLE001
+        return fb, "", f"không đọc được trang Intel ({e.__class__.__name__}) - dùng link dự phòng"
+    links = list(dict.fromkeys(m.group(0) for m in re.finditer(r"https?://downloadmirror\.intel\.com/(\d+)/[^\"'\s<>\\]+", html)))
+    if kind == "wifi":
+        z = next((u for u in links if re.search(r"WiFi-[\d.]+-Driver64-Win10-Win11\.zip$", u, re.I)), None)
+        if z:
+            return z, re.search(r"WiFi-([\d.]+)-", z).group(1), ""
+    else:
+        mv = re.search(r"Driver\s*\(?\s*(\d+\.\d+\.\d+\.\d+(?:\.\d+)?)", html)
+        ver = mv.group(1) if mv else ""
+        ex = next((u for u in links if u.lower().endswith("/setuprst.exe")), None)
+        if ex:
+            return ex, ver, ""
+        mid = next((re.search(r"intel\.com/(\d+)/", u).group(1) for u in links), None)
+        if mid:
+            return f"https://downloadmirror.intel.com/{mid}/SetupRST.exe", ver, ""
+    return fb, "", "trang Intel không có link tải trực tiếp - dùng link dự phòng"
+
+
+def _dest_dir(dest):
+    d = absp(dest) if dest else (absp("Data/Driver") if fake() else data_dir("Driver"))
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _rst_extract(j, exe, out):
+    j["pct"], j["text"] = -1, "Đang giải nén driver (SetupRST.exe -extractdrivers)..."
+    out.mkdir(parents=True, exist_ok=True)
+    subprocess.run([str(exe), "-extractdrivers", str(out)], timeout=300, creationflags=0x08000000)
+    if not any(out.rglob("*.inf")):
+        raise RuntimeError("Giải nén SetupRST.exe không ra file driver (.inf) - thử chạy lại tool bằng quyền Admin.")
+    return out
+
+
+_LOAD_HELP = ("Lúc cài Win không thấy ổ cứng: bấm 'Load driver' → Browse → chọn thư mục này (hoặc thư mục VMD bên trong), "
+              "bỏ tick 'Hide drivers...' nếu không thấy, chọn 'Intel RST VMD Controller' → Next.")
+
+
+def irst_get(j, key, dest="", local=""):
+    """Tải SetupRST.exe (hoặc dùng file .exe / .zip có sẵn) rồi lấy driver ra thư mục dest (thường là gốc USB cài Win)."""
+    it = next((x for x in IRST if x["key"] == key), None)
+    if not it and not local:
+        raise RuntimeError("Không có bản driver này")
+    dest = _dest_dir(dest)
+    if fake():
+        time.sleep(0.8)
+        return {"text": f"Đã lấy driver vào {dest}\\IRST_{key or Path(local).stem}.", "dest": str(dest)}
+    if local:
+        src = absp(local)
+        if src.suffix.lower() == ".zip":
+            out = _extract_zip(src, dest)
+        else:
+            out = _rst_extract(j, src, dest / ("IRST_" + src.stem))
+        return {"text": f"Đã lấy driver vào {out}. " + _LOAD_HELP, "dest": str(out)}
+    j["pct"], j["text"] = -1, "Đang hỏi trang Intel bản RST mới nhất..."
+    url, ver, note = _intel_link(it["page"], "rst", it["fb"])
+    ver = ver or it["ver"]
+    import apple
+    exe = Path(apple.dl_files(j, [{"name": "SetupRST.exe", "url": url, "size": 0}], data_dir("Driver", "RST_" + key), "Intel RST " + ver)["path"])
+    out = _rst_extract(j, exe, dest / f"IRST_{key}_{ver}")
+    return {"text": f"Đã lấy driver Intel RST {ver} vào {out}." + (f" ({note})" if note else "") + " " + _LOAD_HELP, "dest": str(out)}
+
+
+def wifi_get(j, dest=""):
+    """Tải gói driver Wi-Fi Intel cho IT admin (Driver64 .zip, mới nhất trên trang Intel) rồi giải nén vào dest."""
+    dest = _dest_dir(dest)
+    if fake():
+        time.sleep(0.8)
+        return {"text": f"Đã giải nén driver Wi-Fi Intel vào {dest}\\IntelWiFi_{WIFI['ver']}.", "dest": str(dest)}
+    j["pct"], j["text"] = -1, "Đang hỏi trang Intel bản Wi-Fi mới nhất..."
+    url, ver, note = _intel_link(WIFI["page"], "wifi", WIFI["fb"])
+    ver = ver or WIFI["ver"]
+    import apple
+    zp = Path(apple.dl_files(j, [{"name": url.rsplit("/", 1)[-1], "url": url, "size": 0}], data_dir("Driver", "WiFi"), "Intel Wi-Fi " + ver)["path"])
+    j["pct"], j["text"] = 99, "Đang giải nén driver Wi-Fi..."
+    out = dest / f"IntelWiFi_{ver}"
+    with zipfile.ZipFile(zp) as z:
+        z.extractall(out)
+    return {"text": f"Đã giải nén driver Wi-Fi Intel {ver} vào {out}." + (f" ({note})" if note else "")
+                    + " Lúc cài Win chưa có mạng: bấm 'Load driver' / hoặc vào Device Manager → Update driver → chọn thư mục này.", "dest": str(out)}
 
 
 def _extract_zip(zp, dest):
@@ -947,28 +1057,6 @@ def _extract_zip(zp, dest):
         top = {n.split("/")[0] for n in names if n.strip("/")}
         z.extractall(dest if top == {zp.stem} else out)       # zip đã có sẵn thư mục cùng tên -> không lồng 2 lớp
     return out
-
-
-def irst_get(j, file, dest="", local=""):
-    """Tải (hoặc lấy file .zip có sẵn) driver IRST rồi giải nén vào dest (thường là gốc USB cài Win)."""
-    it = next((x for x in IRST if x["file"] == file), None)
-    if not it and not local:
-        raise RuntimeError("Không có bản driver này")
-    dest = absp(dest) if dest else (absp("Data/Driver") if fake() else data_dir("Driver"))
-    if fake():
-        time.sleep(0.8)
-        return {"text": f"Đã giải nén driver vào {dest}\\{Path(local or file).stem}.", "dest": str(dest)}
-    if local:
-        zp = absp(local)
-    else:
-        import apple
-        zp = Path(apple.dl_files(j, [{"name": it["file"], "url": IRST_BASE + it["file"], "size": 0}], data_dir("Driver"), "Driver IRST " + it["ver"])["path"])
-    j["pct"], j["text"] = 99, "Đang giải nén driver..."
-    dest.mkdir(parents=True, exist_ok=True)
-    out = _extract_zip(zp, dest)
-    return {"text": f"Đã giải nén driver vào {out}. Lúc cài Win không thấy ổ cứng: bấm 'Load driver' → Browse → chọn thư mục này "
-                    "(thư mục VMD), bỏ tick 'Hide drivers...' nếu không thấy, chọn 'Intel RST VMD Controller' → Next.",
-            "dest": str(out)}
 
 
 # ================================================================ GPU: bộ nhớ đồ họa (VRAM) đang dùng + tải 3D (PDH, không cần driver riêng)

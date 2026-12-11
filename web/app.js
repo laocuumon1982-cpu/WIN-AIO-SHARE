@@ -749,6 +749,7 @@ const TOOL_SEC = {
   "WINDOWS UPDATE": ["🔄", "#0f8fd8", "Tắt / bật cập nhật tự động"],
   "MÁY IN": ["🖨️", "#7c3aed", "Sửa lỗi kẹt lệnh in, lỗi Spooler"],
   "BITLOCKER": ["🔐", "#d97706", "Kiểm tra và tắt mã hóa ổ đĩa"],
+  "MENU CHUỘT PHẢI": ["🖱️", "#9333ea", "Thêm tiện ích vào menu chuột phải (Win 11: Show more options)"],
   "MẠNG": ["🌐", "#0891b2", "DNS, Wifi đã lưu, sửa lỗi mạng"],
   "BẢN QUYỀN (KEY CỦA BẠN)": ["🔑", "#e0262a", "Kiểm tra / nhập key Windows hợp lệ"],
 };
