@@ -34,8 +34,8 @@ import extra
 import apple
 import officex
 
-APP_TITLE = "Win AIO by Duy Anh"
-APP_VERSION = "v5.19"
+APP_TITLE = "WIN AIO"
+APP_VERSION = "v6.0 (TEST)"     # bản thử nghiệm (không đưa lên GitHub) - số 6.0 lớn hơn bản GitHub nên không bị ép cập nhật
 REPO = "laocuumon1982-cpu/WIN-AIO-SHARE"                       # nơi phát hành bản mới (nút Cập nhật)
 EXE_NAME = "Win AIO by Duy Anh.exe"
 IS_WIN = os.name == "nt"
@@ -89,7 +89,7 @@ TOTAL_CLEANER = ("🧼", "Total Cleaner", "https://drive.usercontent.google.com/
 UNINSTALLER = ("UNINSTALLER TOOL", [
     HIBIT,
     ("🅰️", "Avast Clear", "https://files.avast.com/iavs9x/avastclear.exe", "", "Công cụ gỡ Avast chính hãng (trang chủ Avast)"),
-    ("🧹", "360 Security Uninstaller Tool", r"github:ThanhNguyenVN93/360-Security-Uninstaller-Tool|\.(exe|zip)$", "",
+    ("🧹", "360 Security Remove", r"github:ThanhNguyenVN93/360-Security-Uninstaller-Tool|\.(exe|zip)$", "",
      "Gỡ 360 Security (ThanhNguyenVN93, bản mới nhất từ GitHub)"),
     TOTAL_CLEANER,
     MACRO_CLEANER,
@@ -131,6 +131,14 @@ AVL_TOOLS = ("AVL", [
     ("🧹", "AVL Uninstaller Master", r"page:https://avluninstallermaster.badinh.academy/|[^\"'\s<>]*/downloads/AVLUninstallerMaster-[\d.]+-win-x64\.zip", "", "Gỡ phần mềm sạch (badinh.academy) - portable x64"),
 ])
 GFX_GROUP = "ĐỒ HỌA - ẢNH"
+TTS_GROUP = "EDIT VIDEO / SUB / TTS"          # v6.0 TEST: đổi tên từ "TTS & SUB"
+SUBTR = ("🎞️", "Subtitle Translator", r"github:rockbenben/subtitle-translator|x64_portable\.exe$", "", "")
+CIT = ("🎞️", "CIT Voice Studio", r"github:Cuongyd196/cit-voice-studio|win-x86_64\.exe$", "", "")
+PHOTOSHOP = ("🅿️", "Adobe Photoshop", "", "pass=PITVNcommunity",
+             "Admin bấm ✎ dán link Google Drive của bộ cài - tool tự tải, giải nén (mật khẩu PITVNcommunity) rồi mở")
+STABILITY = ("🧠", "StabilityMatrix", r"github:LykosAI/StabilityMatrix|win-x64\.zip$", "", "Quản lý & chạy Stable Diffusion / ComfyUI / Forge - bản portable x64")
+NSFW_ZIP = "NSFWImageStudio-v4.3-CAI-MOI.zip"
+NSFW = ("🖼️", "NSFW Image Studio", "embed:" + NSFW_ZIP, "", "Tool tạo ảnh AI chạy GPU của Duy Anh - file cài nhúng sẵn trong tool, cần ~35 GB ổ trống")
 PICVIEW = ("🖼️", "PicView", "winget:Ruben2776.PicView", "", "Cài vào ổ C và tự đặt làm trình xem ảnh mặc định")
 FONT_PACK = "https://github.com/minhhaibuitt/Caiwindao/releases/download/Tonghop/fontchu.zip"     # bộ font đầy đủ (VNI, TCVN3, SVN...)
 
@@ -280,23 +288,13 @@ DEFAULT_GROUPS = [     # (tên nhóm, cột, [nút...]) - thứ tự trong cột
         ("🖥️", "AnyDesk", "winget:AnyDesk.AnyDesk", "", ""),
     ]),
     ("ĐA PHƯƠNG TIỆN", 1, [
-        ("🖼️", "PicView", "winget:Ruben2776.PicView", "", "Cài vào ổ C và tự đặt làm trình xem ảnh mặc định"),
         ("🎞️", "OBS Studio", "winget:OBSProject.OBSStudio", "", ""),
         TRANSUB,
         ("🎬", "VLC Media Player", "winget:VideoLAN.VLC", "", ""),
         ("🎬", "K-Lite Codec Pack", "winget:CodecGuide.K-LiteCodecPack.Standard", "", ""),
-        CONCAT,
     ]),
-    ("TTS & SUB", 1, [
-        ("📚", "LaziBook", "winget:9N2X9BM8R5P9", "", "Đọc truyện, nghe sách nói giọng Việt (EPUB, PDF, Word, truyện tranh) - Microsoft Store"),
-        ("🗣️", "VieNeu-TTS", r"github:pnnbao97/VieNeu-TTS|_x64-setup\.exe$", "", "Chuyển văn bản thành giọng nói tiếng Việt (bản mới nhất từ GitHub)"),
-        ("🎞️", "CIT Voice Studio", r"github:Cuongyd196/cit-voice-studio|win-x86_64\.exe$", "", ""),
-        ("🎞️", "Subtitle Translator", r"github:rockbenben/subtitle-translator|x64_portable\.exe$", "", ""),
-        VIFASTTTS,
-        CAPCAP,
-        PYVIDEOTRANS,
-    ]),
-    (GFX_GROUP, 1, [PHOTOCRAFT, PATCHY, MANGAFORGE]),
+    (TTS_GROUP, 1, [CONCAT, CAPCAP, PYVIDEOTRANS, SUBTR, LAZIBOOK, VIFASTTTS, VIENEU, CIT]),
+    (GFX_GROUP, 1, [PICVIEW, PHOTOSHOP, PHOTOCRAFT, PATCHY, STABILITY, NSFW]),
     (AVL_TOOLS[0], 1, AVL_TOOLS[1]),
     ("TIỆN ÍCH", 1, [
         ("🔎", "Everything", "winget:voidtools.Everything", "", "Tìm file siêu nhanh"),
@@ -304,11 +302,11 @@ DEFAULT_GROUPS = [     # (tên nhóm, cột, [nút...]) - thứ tự trong cột
         ("🛠️", "Snappy Driver Installer", "winget:GlennDelahoy.SnappyDriverInstallerOrigin", "", ""),
         ("🎞️", "YouTube Downloader", r"github:duckmartians/YouTube_Downloader|windows\.zip$", "", ""),
         MDM,
-        CAIWINDAO,
     ]),
     ("MICROSOFT OFFICE", 2, [
         ("🏢", "MS Office", "office:", "", "Cài Office 2016 / 2019 / 2021 / 2024 / 365 chính chủ từ Microsoft (Online hoặc Offline)"),
         VANPHONG,
+        CAIWINDAO,
     ]),
     ("ARTCRAFT OFFICE", 2, [
         ("📝", "WordCraft", r"github:storytold/wordcraft|windows-x64-portable\.zip$", "", "ArtCraft - soạn thảo văn bản, bản portable"),
@@ -345,7 +343,7 @@ DEFAULT_GROUPS = [     # (tên nhóm, cột, [nút...]) - thứ tự trong cột
     ("UNINSTALLER TOOL", 3, [
         ("🧹", "HiBit Uninstaller", "winget:HiBitSoftware.HiBitUninstaller", "", ""),
         ("🅰️", "Avast Clear", "https://files.avast.com/iavs9x/avastclear.exe", "", "Công cụ gỡ Avast chính hãng (trang chủ Avast)"),
-        ("🧹", "360 Security Uninstaller Tool", r"github:ThanhNguyenVN93/360-Security-Uninstaller-Tool|\.(exe|zip)$", "", "Gỡ 360 Security (ThanhNguyenVN93, bản mới nhất từ GitHub)"),
+        ("🧹", "360 Security Remove", r"github:ThanhNguyenVN93/360-Security-Uninstaller-Tool|\.(exe|zip)$", "", "Gỡ 360 Security (ThanhNguyenVN93, bản mới nhất từ GitHub)"),
         TOTAL_CLEANER,
         MACRO_CLEANER,
     ]),
@@ -368,13 +366,13 @@ DEFAULT_GROUPS = [     # (tên nhóm, cột, [nút...]) - thứ tự trong cột
         ("🎮", "DirectX Runtime", "winget:Microsoft.DirectX", "", ""),
     ]),
 ]
-DEFAULT_GPOS = {"KHO PHẦN MỀM": 0, "ACTIVE": 1, "MICROSOFT OFFICE": 2, "ARTCRAFT OFFICE": 3, "OFFICE": 4, "VĂN PHÒNG - PDF": 5, "BỘ GÕ TIẾNG VIỆT": 6, "NÉN - GIẢI NÉN": 7, "ĐA PHƯƠNG TIỆN": 8, "TRÌNH DUYỆT WEB": 9, "NHẮN TIN - HỌP": 10, "HỖ TRỢ TỪ XA": 11, "THƯ VIỆN HỆ THỐNG": 12, "TIỆN ÍCH": 13, "GIẢ LẬP ANDROID": 14, "LẬP TRÌNH": 15, "UNINSTALLER TOOL": 16, "TTS & SUB": 17, "ĐỒ HỌA - ẢNH": 18, "AVL": 19}     # vị trí ở kiểu Lưới
+DEFAULT_GPOS = {"KHO PHẦN MỀM": 0, "ACTIVE": 1, "MICROSOFT OFFICE": 2, "ARTCRAFT OFFICE": 3, "OFFICE": 4, "VĂN PHÒNG - PDF": 5, "BỘ GÕ TIẾNG VIỆT": 6, "NÉN - GIẢI NÉN": 7, "ĐA PHƯƠNG TIỆN": 8, "TRÌNH DUYỆT WEB": 9, "NHẮN TIN - HỌP": 10, "HỖ TRỢ TỪ XA": 11, "THƯ VIỆN HỆ THỐNG": 12, "TIỆN ÍCH": 13, "GIẢ LẬP ANDROID": 14, "LẬP TRÌNH": 15, "UNINSTALLER TOOL": 16, "EDIT VIDEO / SUB / TTS": 17, "ĐỒ HỌA - ẢNH": 18, "AVL": 19}     # vị trí ở kiểu Lưới
 DEFAULT_FIT_N = 5
 # v5.10: vị trí nhóm mặc định (kiểu Tự vừa màn hình, 5 cột) theo hình mẫu của Duy Anh - trái qua phải, trên xuống dưới
 LAYOUT_510 = [
     ["MICROSOFT OFFICE", "ARTCRAFT OFFICE", "OFFICE", "VĂN PHÒNG - PDF", "BỘ GÕ TIẾNG VIỆT"],
     ["TRÌNH DUYỆT WEB", "HỖ TRỢ TỪ XA", "NHẮN TIN - HỌP", "ĐỒ HỌA - ẢNH"],
-    ["ĐA PHƯƠNG TIỆN", "TTS & SUB", "UNINSTALLER TOOL"],
+    ["ĐA PHƯƠNG TIỆN", "EDIT VIDEO / SUB / TTS", "UNINSTALLER TOOL"],
     ["GIẢ LẬP ANDROID", "LẬP TRÌNH", "THƯ VIỆN HỆ THỐNG", "AVL"],
     ["NÉN - GIẢI NÉN", "TIỆN ÍCH", "ACTIVE", "KHO PHẦN MỀM"],
 ]
@@ -630,6 +628,8 @@ def src_kind(src):
         return "winget"
     if s.lower().startswith("cmd:"):
         return "cmd"
+    if s.lower().startswith("embed:"):
+        return "embed"
     if s.lower().startswith("office:"):
         return "office"
     if s.lower().startswith("open:"):
@@ -1282,6 +1282,14 @@ class Store:
             done.add("t519a")
             self.cfg["migrated"] = sorted(done)
             self.save_config(persist=False)
+        if "t60a" not in done:
+            # bản TEST v6.0: đổi tên nhóm TTS & SUB, sắp lại; Tiện ích cài Win dạo -> MICROSOFT OFFICE; nhóm ĐỒ HỌA - ẢNH thêm nút
+            with self.lock:
+                self._t60a()
+                self.commit(persist=False)
+            done.add("t60a")
+            self.cfg["migrated"] = sorted(done)
+            self.save_config(persist=False)
         if "layout510" not in done:
             # v5.10: vị trí nhóm theo hình mẫu (5 cột)
             with self.lock:
@@ -1316,6 +1324,40 @@ class Store:
             add(GFX_GROUP, a)
         for a in AVL_TOOLS[1]:
             add(AVL_TOOLS[0], a)
+        self._apply_layout510()
+
+    def _t60a(self):
+        db = self.db
+
+        def grp(name):
+            g = db.execute("SELECT id FROM groups WHERE UPPER(TRIM(name))=? ORDER BY id LIMIT 1", (name.upper(),)).fetchone()
+            return g[0] if g else db.execute("INSERT INTO groups(name, ord, col, gpos) VALUES(?,?,?,?)", (name, 999, 0, 999)).lastrowid
+
+        old = db.execute("SELECT id FROM groups WHERE UPPER(TRIM(name))='TTS & SUB' ORDER BY id LIMIT 1").fetchone()
+        if old and not db.execute("SELECT 1 FROM groups WHERE UPPER(TRIM(name))=?", (TTS_GROUP.upper(),)).fetchone():
+            db.execute("UPDATE groups SET name=? WHERE id=?", (TTS_GROUP, old[0]))
+        db.execute("DELETE FROM apps WHERE src=?", (MANGAFORGE[2],))
+        db.execute("UPDATE apps SET name='360 Security Remove' WHERE name='360 Security Uninstaller Tool'")
+
+        def place(gname, apps):
+            """Đưa các nút vào nhóm theo đúng thứ tự (nút đã có thì chuyển nhóm, chưa có thì thêm); nút khác của nhóm xếp sau."""
+            gid = grp(gname)
+            ids = []
+            for a in apps:
+                r = db.execute("SELECT id FROM apps WHERE src=? ORDER BY id LIMIT 1", (a[2],)).fetchone() if a[2] else \
+                    db.execute("SELECT id FROM apps WHERE name=? ORDER BY id LIMIT 1", (a[1],)).fetchone()
+                if r:
+                    db.execute("UPDATE apps SET group_id=? WHERE id=?", (gid, r[0]))
+                    ids.append(r[0])
+                else:
+                    ids.append(db.execute("INSERT INTO apps(group_id, icon, name, src, args, note, ord) VALUES(?,?,?,?,?,?,0)", (gid,) + tuple(a)).lastrowid)
+            rest = [r[0] for r in db.execute("SELECT id FROM apps WHERE group_id=? ORDER BY ord, id", (gid,)) if r[0] not in ids]
+            for i, aid in enumerate(ids + rest):
+                db.execute("UPDATE apps SET ord=? WHERE id=?", (i, aid))
+
+        place(TTS_GROUP, [CONCAT, CAPCAP, PYVIDEOTRANS, SUBTR, LAZIBOOK, VIFASTTTS, VIENEU, CIT])
+        place(GFX_GROUP, [PICVIEW, PHOTOSHOP, PHOTOCRAFT, PATCHY, STABILITY, NSFW])
+        place("MICROSOFT OFFICE", [("🏢", "MS Office", "office:", "", ""), VANPHONG, CAIWINDAO])
         self._apply_layout510()
 
     def _office53(self):
@@ -1560,7 +1602,7 @@ class Engine:
         self.wg_ready.set()
         self.power = Power(self)
         self.office = OfficeSetup(self)
-        mgr.init(ps=ps, run=run_hidden, fake=FAKE, base=BASE, data=DATA, ensure_disk=store.ensure_disk, log=self.log, live=self.live, gh=resolve_github, odt=self.office._setup_exe, src3u=TOOLS_3U[2], main_exe=main_exe,
+        mgr.init(ps=ps, run=run_hidden, fake=FAKE, base=BASE, data=DATA, ensure_disk=store.ensure_disk, log=self.log, live=self.live, gh=resolve_github, res=RES, odt=self.office._setup_exe, src3u=TOOLS_3U[2], main_exe=main_exe,
                  history=lambda n, src, st, d="": store.add_history(n, src, st, d or ""))
         threading.Thread(target=self._bg_checks, daemon=True).start()
 
@@ -1997,6 +2039,11 @@ Remove-Item $d -Recurse -Force; 'OK'
         if kind == "open":
             open_target(src.split(":", 1)[1].strip())
             return "web", "đã mở bằng trình duyệt"
+        if kind == "embed":            # file cài nhúng sẵn trong tool (bản TEST v6.0)
+            j = {"pct": -1, "text": ""}
+            r = extra.embed_install(j, src.split(":", 1)[1].strip(), "")
+            self.log(r["text"], "dim")
+            return "ok", ""
         if kind == "winget":
             return self._winget(src.split(":", 1)[1].strip(), args)
         if kind == "cmd":
@@ -3731,6 +3778,7 @@ class Api:
                 return f"File trên máy: {'CÓ' if p.exists() else 'KHÔNG THẤY'} ({p})"
             return {"winget": "Cài bằng winget (Windows tự tải bản mới nhất).", "cmd": "Chạy lệnh Windows.",
                     "open": "Mở link bằng trình duyệt (không tải, không cài).", "office": "Mở cửa sổ cài MS Office.",
+                    "embed": "File cài nhúng sẵn trong tool (không cần tải).",
                     "none": "Chưa nhập nguồn."}.get(kind, "")
         if FAKE:
             return "File tải được: setup.exe (40.0 MB)"
@@ -3939,14 +3987,14 @@ class Api:
               "drv_problems", "setup_info", "setup_rename", "setup_user", "setup_nopass", "setup_browser", "setup_unikey",
               "usb_disks", "iso_files", "apps_list_file", "cpu_temp", "soimac_drives", "soimac_save", "soimac_open", "macoffice_list",
               # apple.py (v2.7)
-              "ios_devices", "ios_firmwares", "irst_info",
+              "ios_devices", "ios_firmwares", "irst_info", "embed_info",
               # officex.py (v3.0)
               "off_scan", "lic_status", "lic_iid", "lic_oem", "crack_check"}
     M_JOB = {"uninstall_run", "appx_remove", "clean_scan", "clean_run", "folder_sizes", "capcut_clean", "metadata_strip", "backup_user",
              "restore_user", "zalo_backup", "zalo_restore", "browser_backup", "browser_restore", "sha256_file", "iso_download", "wg_upgrades", "wg_upgrade",
              "fix_sfc", "fix_dism", "fix_wu", "fix_store", "fix_printer", "fix_all", "win11_tidy", "font_install", "apps_export",
              "apps_import", "drv_wu_scan", "drv_wu_install", "bench_disk", "bench_cpu", "ventoy_install", "ventoy_copy", "preset_run",
-             "mac_list", "mac_download", "ios_download", "irst_get", "wifi_get", "rufus_run", "tools3u_run", "itunes_run", "avl_run", "anhdv_run", "macoffice_dl", "macusb_get",
+             "mac_list", "mac_download", "ios_download", "irst_get", "wifi_get", "w11b_run", "embed_install", "rufus_run", "tools3u_run", "itunes_run", "avl_run", "anhdv_run", "macoffice_dl", "macusb_get",
              "lic_key", "lic_cid", "crack_clear", "win_clear_key", "to_volume", "off_remove", "off_tune"}
 
     def set_upg_n(self, n):

@@ -96,10 +96,10 @@ const PAGES = {
   macsoft: ["Cài phần mềm MAC", "Phần mềm cho máy Mac tải thẳng từ máy chủ chính chủ - tải về rồi chép sang Mac, hoặc chép link mở trên Mac"],
   mac: ["Kho bộ cài MAC", "Bộ cài macOS chính chủ Apple: Tahoe, Sequoia, Sonoma, Ventura... về tới Lion - tải thẳng từ máy chủ Apple · macUSB · Apple Configurator 2"],
   ios: ["Kho Firmware iOS", "3uTools · Firmware IPSW cho iPhone, iPad, iPod, Apple TV, Mac chip M - danh sách theo ipsw.me, tải từ máy chủ Apple"],
-  iso: ["Kho bộ cài WIN", "Tải ISO gốc Microsoft · Rufus · AVL Win Master · USB boot Ventoy · Driver IRST · Kiểm tra SHA-256 file ISO"],
+  iso: ["Kho bộ cài WIN", "Tải ISO gốc Microsoft · Rufus · AVL Win Master · Win11 Builder · USB boot Ventoy · Driver IRST, Wi-Fi Intel · Kiểm tra SHA-256 file ISO"],
   history: ["Nhật ký", "Những gì tool đã cài / đã chạy"],
   settings: ["Cài đặt", "Thư mục tải, sao lưu danh sách nút"]};
-const KIND = {web: "WEB", winget: "WINGET", file: "FILE", cmd: "LỆNH", office: "OFFICE", open: "LINK", github: "GITHUB", none: "CHƯA CÓ NGUỒN"};
+const KIND = {embed: "NHÚNG SẴN", web: "WEB", winget: "WINGET", file: "FILE", cmd: "LỆNH", office: "OFFICE", open: "LINK", github: "GITHUB", none: "CHƯA CÓ NGUỒN"};
 let lastFull, INIT = {}, G = [], NCOL = 4, LAYOUT = "grid", page = "system", ADMIN = false, picked = new Set(), logSeq = 0, ST = {}, HIST = [];
 
 function showPage(p) {
@@ -395,6 +395,7 @@ $("groups").onclick = async e => {
   }
   else if (act === "run") {
     if (a.kind === "office") return openOffice();
+    if (a.kind === "embed") return embedInstall(a);
     if (a.kind === "open") { await api("quick", a.src.slice(5).trim()); return toast("🌐 Đang mở " + a.name); }
     if (a.kind === "none") { if (ADMIN) return editApp(a, gid); return toast("Nút này chưa có nguồn. Mở Admin rồi bấm ✎ để thêm link.", "err"); }
     await api("install", [a.id]); toast("▶ " + a.name);
@@ -1103,3 +1104,18 @@ $("lgForm").onsubmit = e => { e.preventDefault(); doLogin($("lgPw").value); };
 window.addEventListener("pywebviewready", boot);
 if (location.protocol.startsWith("http")) boot();
 else setTimeout(() => { if (window.pywebview && window.pywebview.api) boot(); }, 1500);
+
+
+/* ---------------------------------------------------------------- bản TEST v6.0: cài file nhúng sẵn trong tool (NSFW Image Studio) */
+async function embedInstall(a) {
+  const name = a.src.slice(6).trim(), I = await m("embed_info", name);
+  if (!I.ok) return toast("Không thấy file cài nhúng trong tool", "err");
+  const dest = await dialog({title: "Cài " + a.name, width: 600, body: `<div class="msg">Giải nén bộ cài (nhúng sẵn trong tool) vào thư mục dưới đây rồi mở <b>CaiDat.bat</b>.
+      Bộ cài sẽ tải thêm Python, ComfyUI và model - cần mạng và khoảng <b>35 GB</b> ổ trống.</div>
+    <div class="msg">Các ổ: ${I.drives.map(d => `<b>${esc(d.l)}:</b> trống ${hs(d.free)}`).join(" · ")}</div>
+    <input id="emDest" style="width:100%;margin-top:8px" value="${esc(I.dest)}"><div class="err"></div>`,
+    buttons: [{text: "Hủy", value: false}, {text: "📂 Chọn thư mục...", click: async c => { const p = await api("pick_folder_abs"); if (p) c.q("#emDest").value = p.replace(/\\$/, "") + "\\NSFWImageStudio"; return false; }},
+      {text: "⬇ Giải nén & cài", cls: "red", def: true, click: c => c.q("#emDest").value.trim() || (c.err("Nhập thư mục cài"), false)}]});
+  if (!dest) return;
+  const r = await runJob("embed_install", "Cài " + a.name, [name, dest]); if (r.ok) doneBox(a.name, r.result);
+}

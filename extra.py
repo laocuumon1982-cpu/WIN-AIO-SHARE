@@ -910,7 +910,7 @@ IRST = [
      "page": "https://www.intel.com/content/www/us/en/download/19755/intel-rapid-storage-technology-driver-installation-software-with-intel-optane-memory-8th-and-9th-gen-platforms.html",
      "fb": "https://downloadmirror.intel.com/773230/SetupRST.exe"},
 ]
-WIFI = {"ver": "24.80.0", "date": "20/10/2026",
+WIFI = {"ver": "24.80.0",
         "page": "https://www.intel.com/content/www/us/en/download/18231/intel-proset-wireless-software-and-wi-fi-drivers-for-it-administrators.html",
         "fb": "https://downloadmirror.intel.com/930341/WiFi-24.80.0-Driver64-Win10-Win11.zip"}
 
@@ -959,7 +959,7 @@ def irst_info():
     rows = [dict(key=it["key"], ver=it["ver"], gen=it["gen"], page=it["page"], fit=it["key"] == fit) for it in IRST]
     g = gen if not isinstance(gen, str) else ("Core Ultra Series " + gen[5:])
     return {"cpu": cpu, "gen": g, "need": need, "list": rows,
-            "wifi": {"ver": WIFI["ver"], "date": WIFI["date"], "page": WIFI["page"]}}
+            "wifi": {"ver": WIFI["ver"], "page": WIFI["page"]}}
 
 
 def _intel_link(page, kind, fb):
@@ -1153,6 +1153,86 @@ def rufus_run(j):
                 old.unlink(missing_ok=True)
     subprocess.Popen([str(exe)], cwd=str(d))
     return {"text": f"Đã mở Rufus {tag.lstrip('v')} (bản portable, lưu trong Data\\Tools\\Rufus)."}
+
+
+# ================================================================ WIN11 BUILDER (Kho bộ cài WIN) - bản TEST v6.0
+W11B = r"github:laocuumon1982-cpu/Win11-Builder|^Win11Builder\.exe$"
+
+
+def w11b_run(j):
+    """Tải Win11 Builder bản mới nhất từ GitHub của Duy Anh (đã có bản đó thì dùng lại) rồi mở bằng quyền Admin."""
+    j["pct"], j["text"] = -1, "Đang hỏi bản Win11 Builder mới nhất..."
+    url, tag = H["gh"](W11B)
+    if fake():
+        time.sleep(0.8)
+        return {"text": f"Đã mở Win11 Builder {tag} (chạy thử)."}
+    root = data_dir("Tools", "Win11Builder")
+    d = root / (re.sub(r"[^\w.-]", "_", tag) or "latest")
+    exe = d / "Win11Builder.exe"
+    if not exe.exists():
+        import apple
+        d.mkdir(parents=True, exist_ok=True)
+        apple.dl_files(j, [{"name": "Win11Builder.exe", "url": url, "size": 0}], d, "Win11 Builder " + tag)
+        for old in root.iterdir():                  # bỏ bản cũ (giữ config.json của bản cũ: chép sang bản mới)
+            if old.is_dir() and old != d:
+                if (old / "config.json").exists() and not (d / "config.json").exists():
+                    shutil.copy2(old / "config.json", d / "config.json")
+                shutil.rmtree(old, ignore_errors=True)
+    ctypes.windll.shell32.ShellExecuteW(None, "runas", str(exe), None, str(d), 1)
+    return {"text": f"Đã mở Win11 Builder {tag} (quyền Admin) - lưu trong Data\\Tools\\Win11Builder."}
+
+
+# ================================================================ FILE CÀI NHÚNG SẴN TRONG TOOL (bản TEST v6.0)
+def _embed_file(name):
+    return Path(H["res"]) / "embed" / Path(name).name
+
+
+def _fixed_drives():
+    """[(ổ, dung lượng trống)] các ổ cứng cố định, ổ trống nhiều nhất trước."""
+    out = []
+    if fake():
+        return [("D", 800 * 2**30), ("C", 120 * 2**30)]
+    for c in "CDEFGHIJKLMNOPQRSTUVWXYZ":
+        root = c + ":\\"
+        if ctypes.windll.kernel32.GetDriveTypeW(root) != 3:
+            continue
+        try:
+            out.append((c, shutil.disk_usage(root).free))
+        except OSError:
+            pass
+    return sorted(out, key=lambda x: -x[1])
+
+
+def embed_info(name):
+    """Thư mục cài đề xuất: ổ cứng còn trống nhiều nhất (NSFW Image Studio cần ~35 GB)."""
+    f = _embed_file(name)
+    drv = _fixed_drives()
+    best = drv[0][0] if drv else "C"
+    stem = re.sub(r"-v[\d.]+.*$", "", Path(name).stem) or Path(name).stem
+    return {"ok": f.exists() or fake(), "size": f.stat().st_size if f.exists() else 0, "dest": f"{best}:\\{stem}",
+            "drives": [{"l": c, "free": fr} for c, fr in drv]}
+
+
+def embed_install(j, name, dest=""):
+    """Giải nén file .zip nhúng trong tool vào thư mục cài rồi chạy CaiDat.bat (cửa sổ cài đặt hiện lên để xem tiến độ)."""
+    f = _embed_file(name)
+    dest = Path(dest or embed_info(name)["dest"])
+    if fake():
+        time.sleep(0.8)
+        return {"text": f"Đã giải nén vào {dest} và mở CaiDat.bat (chạy thử).", "dest": str(dest)}
+    if not f.exists():
+        raise RuntimeError("Không thấy file cài nhúng trong tool: " + f.name)
+    j["pct"], j["text"] = -1, f"Đang giải nén vào {dest}..."
+    dest.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(f) as z:
+        z.extractall(dest)
+    setup = next((p for p in (dest / "CaiDat.bat", dest / "setup.bat") if p.exists()), None)
+    if setup:
+        subprocess.Popen(["cmd.exe", "/c", "start", "", str(setup)], cwd=str(dest))
+        return {"text": f"Đã giải nén vào {dest} và mở {setup.name} - làm theo cửa sổ cài đặt (cần mạng, ~35 GB ổ trống). "
+                        "Cài xong mở bằng ChayApp.bat / NSFWImageStudio.exe trong thư mục đó.", "dest": str(dest)}
+    os.startfile(str(dest))                         # noqa: S606
+    return {"text": f"Đã giải nén vào {dest}.", "dest": str(dest)}
 
 
 # ================================================================ AVL WIN MASTER (Kho bộ cài WIN) - v4.5
