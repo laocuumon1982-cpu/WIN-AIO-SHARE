@@ -99,6 +99,9 @@ const PAGES = {
   iso: ["Kho bộ cài WIN", "Tải ISO gốc Microsoft · Rufus · AVL Win Master · Win11 Builder · USB boot Ventoy · Driver IRST, Wi-Fi Intel · Kiểm tra SHA-256 file ISO"],
   history: ["Nhật ký", "Những gì tool đã cài / đã chạy"],
   settings: ["Cài đặt", "Thư mục tải, sao lưu danh sách nút"]};
+// bản TEST v6.0: app cần card đồ họa rời (GPU) -> hiện nhãn "CẦN GPU"
+const GPU_APP = /transub|stabilitymatrix|nsfw\s*image\s*studio|faceswap|vieneu/i;
+const gpuTag = a => GPU_APP.test((a.name || "") + " " + (a.src || "")) ? '<span class="gpu" title="Cần card đồ họa rời (GPU, nên NVIDIA) để chạy tốt">CẦN GPU</span>' : "";
 const KIND = {embed: "NHÚNG SẴN", web: "WEB", winget: "WINGET", file: "FILE", cmd: "LỆNH", office: "OFFICE", open: "LINK", github: "GITHUB", none: "CHƯA CÓ NGUỒN"};
 let lastFull, INIT = {}, G = [], NCOL = 4, LAYOUT = "grid", page = "system", ADMIN = false, picked = new Set(), logSeq = 0, ST = {}, HIST = [];
 
@@ -185,7 +188,7 @@ function renderGroups() {
       return `<div class="arow${hit ? "" : " hide"}" data-a="${a.id}"${ADMIN ? ' draggable="true"' : ""}>
         <span class="chk${picked.has(a.id) ? " on" : ""}" data-act="pick"></span>
         <button class="btn abtn" data-act="run" title="${esc(a.name + "\n" + (a.note ? a.note + "\n" : "") + (a.src || "Chưa có nguồn") + wver + (wbad ? "\n⚠ ID winget này không còn trong kho - Admin bấm ✎ để sửa" : ""))}">
-          <span class="ai">${esc(a.icon || "▫")}</span><span class="an">${esc(a.name)}</span>${l}<span class="tag ${wbad ? "bad" : a.kind}">${wbad ? "ID LỖI" : /^codeberg:/i.test(a.src || "") ? "CODEBERG" : /^page:/i.test(a.src || "") ? "MỚI NHẤT" : KIND[a.kind]}</span></button>
+          <span class="ai">${esc(a.icon || "▫")}</span><span class="an">${esc(a.name)}</span>${l}${gpuTag(a)}<span class="tag ${wbad ? "bad" : a.kind}">${wbad ? "ID LỖI" : /^codeberg:/i.test(a.src || "") ? "CODEBERG" : /^page:/i.test(a.src || "") ? "MỚI NHẤT" : KIND[a.kind]}</span></button>
         <span class="mv adm"><button class="ed xs" data-act="aup" title="Đưa nút lên">▲</button><button class="ed xs" data-act="adown" title="Đưa nút xuống">▼</button></span>
         <button class="ed adm" data-act="edit" title="Sửa tên / nguồn">✎</button></div>`;
     }).join("");
