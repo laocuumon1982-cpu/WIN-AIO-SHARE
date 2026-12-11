@@ -145,6 +145,8 @@ MKVTOOLNIX = ("🎞️", "MKVToolNix", "https://drive.google.com/file/d/1PwAgCAD
 HARDSUB = ("🔤", "HardSub OCR Local Translator", "https://drive.google.com/file/d/1e_NV4MqoELC_EOvnoA6uKXQEJQPrQSVV/view", "",
            "Đọc phụ đề cứng trong video (OCR) rồi dịch bằng AI chạy trên máy (Google Drive của Duy Anh) - cần GPU")
 TESTPC = ("🧪", "Tool test Laptop/PC", "https://drive.google.com/file/d/1kh5Zrgz54Nk6Rl4EeauJURbI8qLPiv_e/view", "", "Tool kiểm tra laptop / PC (Google Drive của Duy Anh)")
+EASYDRV = ("🧩", "EasyDrv7", "https://drive.google.com/file/d/1-0t9wxHVqT9WMdP6T4nHrmvE6KRziy89/view", "pass=PITVNcommunity",
+           "Bộ driver offline EasyDrv7 v7.22 (Win 10/11 64-bit, Google Drive) - tự tải, giải nén (mật khẩu PITVNcommunity) rồi mở")
 POTPLAYER = ("▶️", "PotPlayer", "winget:Daum.PotPlayer", "", "Trình xem phim PotPlayer chính chủ (winget tự cài bản 64-bit)")
 IDM_DRIVE = ("⬇️", "Internet Download Manager", "https://drive.google.com/file/d/1HHXdoAPBMA6HdCqVFxvyqbsPpk5hiWLa/view", "",
              "Trình tải file IDM (Google Drive của Duy Anh) - tự tải về rồi mở")
@@ -312,6 +314,7 @@ DEFAULT_GROUPS = [     # (tên nhóm, cột, [nút...]) - thứ tự trong cột
         ("🔎", "Everything", "winget:voidtools.Everything", "", "Tìm file siêu nhanh"),
         ("📸", "ShareX", "winget:ShareX.ShareX", "", "Chụp màn hình"),
         ("🛠️", "Snappy Driver Installer", "winget:GlennDelahoy.SnappyDriverInstallerOrigin", "", ""),
+        EASYDRV,
         ("🎞️", "YouTube Downloader", r"github:duckmartians/YouTube_Downloader|windows\.zip$", "", ""),
         MDM,
         IDM_DRIVE,
@@ -1350,6 +1353,20 @@ class Store:
                             db.execute("INSERT INTO apps(group_id, icon, name, src, args, note, ord) VALUES(?,?,?,?,?,?,?)", (g[0],) + a + (n,))
                 self.commit(persist=False)
             done.add("t60e")
+            self.cfg["migrated"] = sorted(done)
+            self.save_config(persist=False)
+        if "t60f" not in done:
+            # bản TEST v6.0: TIỆN ÍCH thêm EasyDrv7 ngay sau Snappy Driver Installer
+            with self.lock:
+                db = self.db
+                g = db.execute("SELECT id FROM groups WHERE UPPER(TRIM(name))='TIỆN ÍCH' ORDER BY id LIMIT 1").fetchone()
+                if g and not db.execute("SELECT 1 FROM apps WHERE src=?", (EASYDRV[2],)).fetchone():
+                    m = db.execute("SELECT ord FROM apps WHERE group_id=? AND src LIKE 'winget:GlennDelahoy.SnappyDriverInstaller%'", (g[0],)).fetchone()
+                    pos = (m[0] + 1) if m else db.execute("SELECT COALESCE(MAX(ord),-1)+1 FROM apps WHERE group_id=?", (g[0],)).fetchone()[0]
+                    db.execute("UPDATE apps SET ord=ord+1 WHERE group_id=? AND ord>=?", (g[0], pos))
+                    db.execute("INSERT INTO apps(group_id, icon, name, src, args, note, ord) VALUES(?,?,?,?,?,?,?)", (g[0],) + EASYDRV + (pos,))
+                self.commit(persist=False)
+            done.add("t60f")
             self.cfg["migrated"] = sorted(done)
             self.save_config(persist=False)
         if "layout510" not in done:
