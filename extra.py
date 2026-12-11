@@ -1159,10 +1159,17 @@ def rufus_run(j):
 W11B = r"github:laocuumon1982-cpu/Win11-Builder|^Win11Builder\.exe$"
 
 
+W11B_ZIP = "Win11Builder_v1.16.zip"      # bản TEST: Win11 Builder nhúng sẵn trong tool (không lấy trên GitHub)
+
+
 def w11b_run(j):
-    """Tải Win11 Builder bản mới nhất từ GitHub của Duy Anh (đã có bản đó thì dùng lại) rồi mở bằng quyền Admin."""
-    j["pct"], j["text"] = -1, "Đang hỏi bản Win11 Builder mới nhất..."
-    url, tag = H["gh"](W11B)
+    """Mở Win11 Builder bằng quyền Admin: lấy bản nhúng sẵn trong tool (không có thì tải bản mới nhất từ GitHub)."""
+    emb = _embed_file(W11B_ZIP)
+    if emb.exists() or fake():
+        url, tag = "", "v" + re.search(r"v([\d.]+)\.zip$", W11B_ZIP).group(1)
+    else:
+        j["pct"], j["text"] = -1, "Đang hỏi bản Win11 Builder mới nhất..."
+        url, tag = H["gh"](W11B)
     if fake():
         time.sleep(0.8)
         return {"text": f"Đã mở Win11 Builder {tag} (chạy thử)."}
@@ -1170,9 +1177,15 @@ def w11b_run(j):
     d = root / (re.sub(r"[^\w.-]", "_", tag) or "latest")
     exe = d / "Win11Builder.exe"
     if not exe.exists():
-        import apple
         d.mkdir(parents=True, exist_ok=True)
-        apple.dl_files(j, [{"name": "Win11Builder.exe", "url": url, "size": 0}], d, "Win11 Builder " + tag)
+        if url:
+            import apple
+            apple.dl_files(j, [{"name": "Win11Builder.exe", "url": url, "size": 0}], d, "Win11 Builder " + tag)
+        else:
+            j["pct"], j["text"] = -1, "Đang giải nén Win11 Builder nhúng sẵn..."
+            with zipfile.ZipFile(emb) as z:
+                n = next(x for x in z.namelist() if x.lower().endswith("win11builder.exe"))
+                exe.write_bytes(z.read(n))
         for old in root.iterdir():                  # bỏ bản cũ (giữ config.json của bản cũ: chép sang bản mới)
             if old.is_dir() and old != d:
                 if (old / "config.json").exists() and not (d / "config.json").exists():

@@ -172,8 +172,8 @@ function addVentoy() {
         <div class="bt4c"><span class="bchip key" title="Cần KEY bản quyền của AVL Win Master để dùng đầy đủ chức năng (mua / nhận key ở trang chủ)">🔑 Cần KEY bản quyền</span><span class="bchip warn" title="Phân vùng Win được chọn để cài sẽ bị FORMAT - sao lưu dữ liệu trước">⚠ Format phân vùng cài</span></div><div class="bt4b"><button class="btn sm" id="avlWeb" title="avlwinmaster.badinh.academy">🌐</button><button class="btn red shine" id="avlGo">⬇ Tải &amp; mở</button></div></div>
       <div class="bt4t" style="--ac:#7c3aed"><div class="bt4h"><span class="bt4i">🥾</span><div><b>Anhdv Boot</b><small>Tạo USB Boot / WinPE cứu hộ · lấy bản mới nhất từ máy chủ Anhdv, kiểm tra sha256</small></div></div>
         <div class="bt4c"><span class="bchip key" title="Cần KEY bản quyền (Premium) của Anhdv Boot để dùng đầy đủ chức năng (mua / gia hạn ở anhdvshop.com)">🔑 Cần KEY bản quyền</span><span class="bchip">Quyền Admin</span></div><div class="bt4b"><button class="btn sm" id="adbWeb" title="anhdvboot.com">🌐</button><button class="btn red shine" id="adbGo">⬇ Tải &amp; mở</button></div></div>
-      <div class="bt4t" style="--ac:#0f62fe"><div class="bt4h"><span class="bt4i">🏗️</span><div><b>Win11 Builder</b><small>Thêm driver RST / Wi-Fi, autounattend, tweak, app chạy lần đầu vào ISO Windows · tool của Duy Anh</small></div></div>
-        <div class="bt4c"><span class="bchip free">✔ Miễn phí</span><span class="bchip">Quyền Admin</span></div><div class="bt4b"><button class="btn sm" id="w11Web" title="github.com/laocuumon1982-cpu/Win11-Builder">🌐</button><button class="btn red shine" id="w11Go">⬇ Tải &amp; mở</button></div></div>
+      <div class="bt4t" style="--ac:#0f62fe"><div class="bt4h"><span class="bt4i">🏗️</span><div><b>Win11 Builder</b><small>Thêm driver RST / Wi-Fi, autounattend, tweak, app chạy lần đầu vào ISO Windows · bản v1.16 nhúng sẵn trong tool</small></div></div>
+        <div class="bt4c"><span class="bchip free">✔ Nhúng sẵn</span><span class="bchip">Quyền Admin</span></div><div class="bt4b"><button class="btn sm" id="w11Web" title="github.com/laocuumon1982-cpu/Win11-Builder">🌐</button><button class="btn red shine" id="w11Go">▶ Mở</button></div></div>
     </div></div>
     <div class="tcard isosec" id="vtCard" style="--ac:#16a34a" hidden><div class="sh"><span class="si">🔌</span><div><b>TẠO USB BOOT (VENTOY)</b>
       <small>Chọn USB → Cài Ventoy (xóa sạch USB, chỉ làm 1 lần) → Chép ISO vào. Đã có Ventoy thì chỉ cần chép ISO</small></div><span class="sp"></span>
@@ -189,7 +189,7 @@ function addVentoy() {
   $("adbGo").onclick = async () => { const r = await runJob("anhdv_run", "Tải & mở Anhdv Boot Tool", []); if (r.ok) toast(r.result.text); };
   $("adbWeb").onclick = () => api("open_url", "https://anhdvboot.com");
   $("vtWeb").onclick = () => api("open_url", "https://www.ventoy.net/");
-  $("w11Go").onclick = async () => { const r = await runJob("w11b_run", "Tải & mở Win11 Builder", []); if (r.ok) toast(r.result.text); };
+  $("w11Go").onclick = async () => { const r = await runJob("w11b_run", "Mở Win11 Builder", []); if (r.ok) toast(r.result.text); };
   $("w11Web").onclick = () => api("open_url", "https://github.com/laocuumon1982-cpu/Win11-Builder/releases");
 }
 async function vtLoad() {
