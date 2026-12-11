@@ -139,6 +139,7 @@ PHOTOSHOP = ("🅿️", "Adobe Photoshop", "", "pass=PITVNcommunity",
 STABILITY = ("🧠", "StabilityMatrix", r"github:LykosAI/StabilityMatrix|win-x64\.zip$", "", "Quản lý & chạy Stable Diffusion / ComfyUI / Forge - bản portable x64")
 FACESWAP = ("🎭", "AI FaceSwap", "https://drive.google.com/file/d/1SyiVl3XzsMGmJXTQWozNaNa4OssJm4Yd/view", "", "Ghép mặt ảnh bằng AI (Google Drive của Duy Anh) - tự tải, giải nén rồi mở")
 FACESWAP_V = ("🎬", "AI FaceSwap Video", "https://drive.google.com/file/d/1k9a0Le9eiJOYKPC5FsvJ1Vpb8cwaTfnS/view", "", "Ghép mặt video bằng AI (Google Drive của Duy Anh) - tự tải, giải nén rồi mở")
+MANGA_DICH = ("📖", "Dịch Manga", MANGAFORGE[2], "", "MangaForge - dịch truyện tranh sang tiếng Việt (xóa chữ, dịch, chèn chữ), cần GPU - bản cài, lần đầu mở tự tải model AI")
 IDM_DRIVE = ("⬇️", "Internet Download Manager", "https://drive.google.com/file/d/1HHXdoAPBMA6HdCqVFxvyqbsPpk5hiWLa/view", "",
              "Trình tải file IDM (Google Drive của Duy Anh) - tự tải về rồi mở")
 NSFW_ZIP = "NSFWImageStudio-v4.3-CAI-MOI.zip"
@@ -297,7 +298,7 @@ DEFAULT_GROUPS = [     # (tên nhóm, cột, [nút...]) - thứ tự trong cột
         ("🎬", "VLC Media Player", "winget:VideoLAN.VLC", "", ""),
         ("🎬", "K-Lite Codec Pack", "winget:CodecGuide.K-LiteCodecPack.Standard", "", ""),
     ]),
-    (TTS_GROUP, 1, [CONCAT, CAPCAP, PYVIDEOTRANS, SUBTR, LAZIBOOK, VIFASTTTS, VIENEU, CIT]),
+    (TTS_GROUP, 1, [CONCAT, CAPCAP, PYVIDEOTRANS, SUBTR, LAZIBOOK, VIFASTTTS, VIENEU, CIT, MANGA_DICH]),
     (GFX_GROUP, 1, [PICVIEW, PHOTOSHOP, PHOTOCRAFT, PATCHY, STABILITY, NSFW, FACESWAP, FACESWAP_V]),
     (AVL_TOOLS[0], 1, AVL_TOOLS[1]),
     ("TIỆN ÍCH", 1, [
@@ -1315,6 +1316,18 @@ class Store:
                     db.execute("INSERT INTO apps(group_id, icon, name, src, args, note, ord) VALUES(?,?,?,?,?,?,?)", (g[0],) + IDM_DRIVE + (pos,))
                 self.commit(persist=False)
             done.add("t60c")
+            self.cfg["migrated"] = sorted(done)
+            self.save_config(persist=False)
+        if "t60d" not in done:
+            # bản TEST v6.0: nút Dịch Manga (MangaForge) cuối nhóm EDIT VIDEO / SUB / TTS
+            with self.lock:
+                db = self.db
+                g = db.execute("SELECT id FROM groups WHERE UPPER(TRIM(name))=? ORDER BY id LIMIT 1", (TTS_GROUP.upper(),)).fetchone()
+                if g and not db.execute("SELECT 1 FROM apps WHERE src=?", (MANGA_DICH[2],)).fetchone():
+                    n = db.execute("SELECT COALESCE(MAX(ord),-1)+1 FROM apps WHERE group_id=?", (g[0],)).fetchone()[0]
+                    db.execute("INSERT INTO apps(group_id, icon, name, src, args, note, ord) VALUES(?,?,?,?,?,?,?)", (g[0],) + MANGA_DICH + (n,))
+                self.commit(persist=False)
+            done.add("t60d")
             self.cfg["migrated"] = sorted(done)
             self.save_config(persist=False)
         if "layout510" not in done:

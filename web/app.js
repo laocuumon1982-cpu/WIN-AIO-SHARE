@@ -100,8 +100,12 @@ const PAGES = {
   history: ["Nhật ký", "Những gì tool đã cài / đã chạy"],
   settings: ["Cài đặt", "Thư mục tải, sao lưu danh sách nút"]};
 // bản TEST v6.0: app cần card đồ họa rời (GPU) -> hiện nhãn "CẦN GPU"
-const GPU_APP = /transub|stabilitymatrix|nsfw\s*image\s*studio|faceswap|vieneu/i;
-const gpuTag = a => GPU_APP.test((a.name || "") + " " + (a.src || "")) ? '<span class="gpu" title="Cần card đồ họa rời (GPU, nên NVIDIA) để chạy tốt">CẦN GPU</span>' : "";
+const GPU_APP = /transub|stabilitymatrix|nsfw\s*image\s*studio|faceswap|vieneu|mangaforge|dịch manga/i;
+// chạy được bằng CPU, có GPU NVIDIA thì nhanh hơn nhiều (theo trang của tác giả)
+const GPU_OPT = /capcap|pyvideotrans|cit-voice-studio|cit voice/i;
+const gpuTag = a => { const s = (a.name || "") + " " + (a.src || "");
+  return GPU_APP.test(s) ? '<span class="gpu" title="Cần card đồ họa rời (GPU, nên NVIDIA) để chạy tốt">CẦN GPU</span>'
+    : GPU_OPT.test(s) ? '<span class="gpu opt" title="Chạy được bằng CPU - có card NVIDIA thì nhanh hơn nhiều">NÊN CÓ GPU</span>' : ""; };
 const KIND = {embed: "NHÚNG SẴN", web: "WEB", winget: "WINGET", file: "FILE", cmd: "LỆNH", office: "OFFICE", open: "LINK", github: "GITHUB", none: "CHƯA CÓ NGUỒN"};
 let lastFull, INIT = {}, G = [], NCOL = 4, LAYOUT = "grid", page = "system", ADMIN = false, picked = new Set(), logSeq = 0, ST = {}, HIST = [];
 
