@@ -140,6 +140,12 @@ STABILITY = ("🧠", "StabilityMatrix", r"github:LykosAI/StabilityMatrix|win-x64
 FACESWAP = ("🎭", "AI FaceSwap", "https://drive.google.com/file/d/1SyiVl3XzsMGmJXTQWozNaNa4OssJm4Yd/view", "", "Ghép mặt ảnh bằng AI (Google Drive của Duy Anh) - tự tải, giải nén rồi mở")
 FACESWAP_V = ("🎬", "AI FaceSwap Video", "https://drive.google.com/file/d/1k9a0Le9eiJOYKPC5FsvJ1Vpb8cwaTfnS/view", "", "Ghép mặt video bằng AI (Google Drive của Duy Anh) - tự tải, giải nén rồi mở")
 MANGA_DICH = ("📖", "Dịch Manga", MANGAFORGE[2], "", "MangaForge - dịch truyện tranh sang tiếng Việt (xóa chữ, dịch, chèn chữ), cần GPU - bản cài, lần đầu mở tự tải model AI")
+DICHSUB = ("📚", "Dịch Book & Sub (Test)", r"github:laocuumon1982-cpu/DichSub@v4.0.1|^DichSub-Portable\.zip$", "", "Dịch sách & phụ đề của Duy Anh (bản thử v4.0.1) - bản portable, cần GPU")
+MKVTOOLNIX = ("🎞️", "MKVToolNix", "https://drive.google.com/file/d/1PwAgCADiorTUsCvrY2hXYKGVO1VcyZW5/view", "", "Ghép / tách phụ đề, âm thanh trong file MKV (Google Drive của Duy Anh)")
+HARDSUB = ("🔤", "HardSub OCR Local Translator", "https://drive.google.com/file/d/1e_NV4MqoELC_EOvnoA6uKXQEJQPrQSVV/view", "",
+           "Đọc phụ đề cứng trong video (OCR) rồi dịch bằng AI chạy trên máy (Google Drive của Duy Anh) - cần GPU")
+TESTPC = ("🧪", "Tool test Laptop/PC", "https://drive.google.com/file/d/1kh5Zrgz54Nk6Rl4EeauJURbI8qLPiv_e/view", "", "Tool kiểm tra laptop / PC (Google Drive của Duy Anh)")
+POTPLAYER = ("▶️", "PotPlayer", "winget:Daum.PotPlayer", "", "Trình xem phim PotPlayer chính chủ (winget tự cài bản 64-bit)")
 IDM_DRIVE = ("⬇️", "Internet Download Manager", "https://drive.google.com/file/d/1HHXdoAPBMA6HdCqVFxvyqbsPpk5hiWLa/view", "",
              "Trình tải file IDM (Google Drive của Duy Anh) - tự tải về rồi mở")
 NSFW_ZIP = "NSFWImageStudio-v4.3-CAI-MOI.zip"
@@ -297,8 +303,9 @@ DEFAULT_GROUPS = [     # (tên nhóm, cột, [nút...]) - thứ tự trong cột
         TRANSUB,
         ("🎬", "VLC Media Player", "winget:VideoLAN.VLC", "", ""),
         ("🎬", "K-Lite Codec Pack", "winget:CodecGuide.K-LiteCodecPack.Standard", "", ""),
+        POTPLAYER,
     ]),
-    (TTS_GROUP, 1, [CONCAT, CAPCAP, PYVIDEOTRANS, SUBTR, LAZIBOOK, VIFASTTTS, VIENEU, CIT, MANGA_DICH]),
+    (TTS_GROUP, 1, [CONCAT, CAPCAP, PYVIDEOTRANS, SUBTR, LAZIBOOK, VIFASTTTS, VIENEU, CIT, MANGA_DICH, DICHSUB, MKVTOOLNIX, HARDSUB]),
     (GFX_GROUP, 1, [PICVIEW, PHOTOSHOP, PHOTOCRAFT, PATCHY, STABILITY, NSFW, FACESWAP, FACESWAP_V]),
     (AVL_TOOLS[0], 1, AVL_TOOLS[1]),
     ("TIỆN ÍCH", 1, [
@@ -308,6 +315,7 @@ DEFAULT_GROUPS = [     # (tên nhóm, cột, [nút...]) - thứ tự trong cột
         ("🎞️", "YouTube Downloader", r"github:duckmartians/YouTube_Downloader|windows\.zip$", "", ""),
         MDM,
         IDM_DRIVE,
+        TESTPC,
     ]),
     ("MICROSOFT OFFICE", 2, [
         ("🏢", "MS Office", "office:", "", "Cài Office 2016 / 2019 / 2021 / 2024 / 365 chính chủ từ Microsoft (Online hoặc Offline)"),
@@ -1328,6 +1336,20 @@ class Store:
                     db.execute("INSERT INTO apps(group_id, icon, name, src, args, note, ord) VALUES(?,?,?,?,?,?,?)", (g[0],) + MANGA_DICH + (n,))
                 self.commit(persist=False)
             done.add("t60d")
+            self.cfg["migrated"] = sorted(done)
+            self.save_config(persist=False)
+        if "t60e" not in done:
+            # bản TEST v6.0: EDIT VIDEO thêm Dịch Book & Sub, MKVToolNix, HardSub OCR; TIỆN ÍCH thêm Tool test Laptop/PC; ĐA PHƯƠNG TIỆN thêm PotPlayer
+            with self.lock:
+                db = self.db
+                for gname, apps in ((TTS_GROUP, (DICHSUB, MKVTOOLNIX, HARDSUB)), ("TIỆN ÍCH", (TESTPC,)), ("ĐA PHƯƠNG TIỆN", (POTPLAYER,))):
+                    g = db.execute("SELECT id FROM groups WHERE UPPER(TRIM(name))=? ORDER BY id LIMIT 1", (gname.upper(),)).fetchone()
+                    for a in apps:
+                        if g and not db.execute("SELECT 1 FROM apps WHERE src=?", (a[2],)).fetchone():
+                            n = db.execute("SELECT COALESCE(MAX(ord),-1)+1 FROM apps WHERE group_id=?", (g[0],)).fetchone()[0]
+                            db.execute("INSERT INTO apps(group_id, icon, name, src, args, note, ord) VALUES(?,?,?,?,?,?,?)", (g[0],) + a + (n,))
+                self.commit(persist=False)
+            done.add("t60e")
             self.cfg["migrated"] = sorted(done)
             self.save_config(persist=False)
         if "layout510" not in done:

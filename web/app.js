@@ -100,7 +100,7 @@ const PAGES = {
   history: ["Nhật ký", "Những gì tool đã cài / đã chạy"],
   settings: ["Cài đặt", "Thư mục tải, sao lưu danh sách nút"]};
 // bản TEST v6.0: app cần card đồ họa rời (GPU) -> hiện nhãn "CẦN GPU"
-const GPU_APP = /transub|stabilitymatrix|nsfw\s*image\s*studio|faceswap|vieneu|mangaforge|dịch manga/i;
+const GPU_APP = /transub|stabilitymatrix|nsfw\s*image\s*studio|faceswap|vieneu|mangaforge|dịch manga|dichsub|dịch book|hardsub/i;
 // chạy được bằng CPU, có GPU NVIDIA thì nhanh hơn nhiều (theo trang của tác giả)
 const GPU_OPT = /capcap|pyvideotrans|cit-voice-studio|cit voice/i;
 const gpuTag = a => { const s = (a.name || "") + " " + (a.src || "");
