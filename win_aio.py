@@ -137,6 +137,8 @@ CIT = ("🎞️", "CIT Voice Studio", r"github:Cuongyd196/cit-voice-studio|win-x
 PHOTOSHOP = ("🅿️", "Adobe Photoshop", "", "pass=PITVNcommunity",
              "Admin bấm ✎ dán link Google Drive của bộ cài - tool tự tải, giải nén (mật khẩu PITVNcommunity) rồi mở")
 STABILITY = ("🧠", "StabilityMatrix", r"github:LykosAI/StabilityMatrix|win-x64\.zip$", "", "Quản lý & chạy Stable Diffusion / ComfyUI / Forge - bản portable x64")
+FACESWAP = ("🎭", "AI FaceSwap", "https://drive.google.com/file/d/1SyiVl3XzsMGmJXTQWozNaNa4OssJm4Yd/view", "", "Ghép mặt ảnh bằng AI (Google Drive của Duy Anh) - tự tải, giải nén rồi mở")
+FACESWAP_V = ("🎬", "AI FaceSwap Video", "https://drive.google.com/file/d/1k9a0Le9eiJOYKPC5FsvJ1Vpb8cwaTfnS/view", "", "Ghép mặt video bằng AI (Google Drive của Duy Anh) - tự tải, giải nén rồi mở")
 NSFW_ZIP = "NSFWImageStudio-v4.3-CAI-MOI.zip"
 NSFW = ("🖼️", "NSFW Image Studio", "embed:" + NSFW_ZIP, "", "Tool tạo ảnh AI chạy GPU của Duy Anh - file cài nhúng sẵn trong tool, cần ~35 GB ổ trống")
 PICVIEW = ("🖼️", "PicView", "winget:Ruben2776.PicView", "", "Cài vào ổ C và tự đặt làm trình xem ảnh mặc định")
@@ -294,7 +296,7 @@ DEFAULT_GROUPS = [     # (tên nhóm, cột, [nút...]) - thứ tự trong cột
         ("🎬", "K-Lite Codec Pack", "winget:CodecGuide.K-LiteCodecPack.Standard", "", ""),
     ]),
     (TTS_GROUP, 1, [CONCAT, CAPCAP, PYVIDEOTRANS, SUBTR, LAZIBOOK, VIFASTTTS, VIENEU, CIT]),
-    (GFX_GROUP, 1, [PICVIEW, PHOTOSHOP, PHOTOCRAFT, PATCHY, STABILITY, NSFW]),
+    (GFX_GROUP, 1, [PICVIEW, PHOTOSHOP, PHOTOCRAFT, PATCHY, STABILITY, NSFW, FACESWAP, FACESWAP_V]),
     (AVL_TOOLS[0], 1, AVL_TOOLS[1]),
     ("TIỆN ÍCH", 1, [
         ("🔎", "Everything", "winget:voidtools.Everything", "", "Tìm file siêu nhanh"),
@@ -369,12 +371,12 @@ DEFAULT_GROUPS = [     # (tên nhóm, cột, [nút...]) - thứ tự trong cột
 DEFAULT_GPOS = {"KHO PHẦN MỀM": 0, "ACTIVE": 1, "MICROSOFT OFFICE": 2, "ARTCRAFT OFFICE": 3, "OFFICE": 4, "VĂN PHÒNG - PDF": 5, "BỘ GÕ TIẾNG VIỆT": 6, "NÉN - GIẢI NÉN": 7, "ĐA PHƯƠNG TIỆN": 8, "TRÌNH DUYỆT WEB": 9, "NHẮN TIN - HỌP": 10, "HỖ TRỢ TỪ XA": 11, "THƯ VIỆN HỆ THỐNG": 12, "TIỆN ÍCH": 13, "GIẢ LẬP ANDROID": 14, "LẬP TRÌNH": 15, "UNINSTALLER TOOL": 16, "EDIT VIDEO / SUB / TTS": 17, "ĐỒ HỌA - ẢNH": 18, "AVL": 19}     # vị trí ở kiểu Lưới
 DEFAULT_FIT_N = 5
 # v5.10: vị trí nhóm mặc định (kiểu Tự vừa màn hình, 5 cột) theo hình mẫu của Duy Anh - trái qua phải, trên xuống dưới
-LAYOUT_510 = [
-    ["MICROSOFT OFFICE", "ARTCRAFT OFFICE", "OFFICE", "VĂN PHÒNG - PDF", "BỘ GÕ TIẾNG VIỆT"],
-    ["TRÌNH DUYỆT WEB", "HỖ TRỢ TỪ XA", "NHẮN TIN - HỌP", "ĐỒ HỌA - ẢNH"],
-    ["ĐA PHƯƠNG TIỆN", "EDIT VIDEO / SUB / TTS", "UNINSTALLER TOOL"],
-    ["GIẢ LẬP ANDROID", "LẬP TRÌNH", "THƯ VIỆN HỆ THỐNG", "AVL"],
-    ["NÉN - GIẢI NÉN", "TIỆN ÍCH", "ACTIVE", "KHO PHẦN MỀM"],
+LAYOUT_510 = [     # bản TEST v6.0: theo hình mẫu của Duy Anh (11/12/2026)
+    ["MICROSOFT OFFICE", "ARTCRAFT OFFICE", "OFFICE", "VĂN PHÒNG - PDF", "BỘ GÕ TIẾNG VIỆT", "NÉN - GIẢI NÉN"],
+    ["TRÌNH DUYỆT WEB", "HỖ TRỢ TỪ XA", "NHẮN TIN - HỌP", "UNINSTALLER TOOL"],
+    ["ĐA PHƯƠNG TIỆN", "EDIT VIDEO / SUB / TTS", "ĐỒ HỌA - ẢNH"],
+    ["TIỆN ÍCH", "GIẢ LẬP ANDROID", "LẬP TRÌNH", "THƯ VIỆN HỆ THỐNG"],
+    ["AVL", "ACTIVE", "KHO PHẦN MỀM"],
 ]
 
 # ---------------------------------------------------------------- bản TEST: menu chuột phải (ghi HKLM\SOFTWARE\Classes, tool chạy quyền Admin)
@@ -1290,6 +1292,14 @@ class Store:
             done.add("t60a")
             self.cfg["migrated"] = sorted(done)
             self.save_config(persist=False)
+        if "t60b" not in done:
+            # bản TEST v6.0: nút AI FaceSwap (ảnh, video), MASTER lên đầu nhóm ACTIVE, xếp nhóm theo hình mẫu mới
+            with self.lock:
+                self._t60b()
+                self.commit(persist=False)
+            done.add("t60b")
+            self.cfg["migrated"] = sorted(done)
+            self.save_config(persist=False)
         if "layout510" not in done:
             # v5.10: vị trí nhóm theo hình mẫu (5 cột)
             with self.lock:
@@ -1358,6 +1368,21 @@ class Store:
         place(TTS_GROUP, [CONCAT, CAPCAP, PYVIDEOTRANS, SUBTR, LAZIBOOK, VIFASTTTS, VIENEU, CIT])
         place(GFX_GROUP, [PICVIEW, PHOTOSHOP, PHOTOCRAFT, PATCHY, STABILITY, NSFW])
         place("MICROSOFT OFFICE", [("🏢", "MS Office", "office:", "", ""), VANPHONG, CAIWINDAO])
+        self._apply_layout510()
+
+    def _t60b(self):
+        db = self.db
+        g = db.execute("SELECT id FROM groups WHERE UPPER(TRIM(name))=? ORDER BY id LIMIT 1", (GFX_GROUP.upper(),)).fetchone()
+        if g:
+            for a in (FACESWAP, FACESWAP_V):
+                if not db.execute("SELECT 1 FROM apps WHERE src=?", (a[2],)).fetchone():
+                    n = db.execute("SELECT COALESCE(MAX(ord),-1)+1 FROM apps WHERE group_id=?", (g[0],)).fetchone()[0]
+                    db.execute("INSERT INTO apps(group_id, icon, name, src, args, note, ord) VALUES(?,?,?,?,?,?,?)", (g[0],) + a + (n,))
+        act = db.execute("SELECT id FROM groups WHERE UPPER(TRIM(name))='ACTIVE' ORDER BY id LIMIT 1").fetchone()
+        if act:                                  # nút MASTER (nếu có) lên đầu nhóm ACTIVE, các nút khác giữ thứ tự
+            rows = [r[0] for r in db.execute("SELECT id FROM apps WHERE group_id=? ORDER BY (UPPER(TRIM(name))='MASTER') DESC, ord, id", (act[0],))]
+            for i, aid in enumerate(rows):
+                db.execute("UPDATE apps SET ord=? WHERE id=?", (i, aid))
         self._apply_layout510()
 
     def _office53(self):
