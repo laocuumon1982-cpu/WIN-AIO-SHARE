@@ -139,6 +139,8 @@ PHOTOSHOP = ("🅿️", "Adobe Photoshop", "", "pass=PITVNcommunity",
 STABILITY = ("🧠", "StabilityMatrix", r"github:LykosAI/StabilityMatrix|win-x64\.zip$", "", "Quản lý & chạy Stable Diffusion / ComfyUI / Forge - bản portable x64")
 FACESWAP = ("🎭", "AI FaceSwap", "https://drive.google.com/file/d/1SyiVl3XzsMGmJXTQWozNaNa4OssJm4Yd/view", "", "Ghép mặt ảnh bằng AI (Google Drive của Duy Anh) - tự tải, giải nén rồi mở")
 FACESWAP_V = ("🎬", "AI FaceSwap Video", "https://drive.google.com/file/d/1k9a0Le9eiJOYKPC5FsvJ1Vpb8cwaTfnS/view", "", "Ghép mặt video bằng AI (Google Drive của Duy Anh) - tự tải, giải nén rồi mở")
+IDM_DRIVE = ("⬇️", "Internet Download Manager", "https://drive.google.com/file/d/1HHXdoAPBMA6HdCqVFxvyqbsPpk5hiWLa/view", "",
+             "Trình tải file IDM (Google Drive của Duy Anh) - tự tải về rồi mở")
 NSFW_ZIP = "NSFWImageStudio-v4.3-CAI-MOI.zip"
 NSFW = ("🖼️", "NSFW Image Studio", "embed:" + NSFW_ZIP, "", "Tool tạo ảnh AI chạy GPU của Duy Anh - file cài nhúng sẵn trong tool, cần ~35 GB ổ trống")
 PICVIEW = ("🖼️", "PicView", "winget:Ruben2776.PicView", "", "Cài vào ổ C và tự đặt làm trình xem ảnh mặc định")
@@ -304,6 +306,7 @@ DEFAULT_GROUPS = [     # (tên nhóm, cột, [nút...]) - thứ tự trong cột
         ("🛠️", "Snappy Driver Installer", "winget:GlennDelahoy.SnappyDriverInstallerOrigin", "", ""),
         ("🎞️", "YouTube Downloader", r"github:duckmartians/YouTube_Downloader|windows\.zip$", "", ""),
         MDM,
+        IDM_DRIVE,
     ]),
     ("MICROSOFT OFFICE", 2, [
         ("🏢", "MS Office", "office:", "", "Cài Office 2016 / 2019 / 2021 / 2024 / 365 chính chủ từ Microsoft (Online hoặc Offline)"),
@@ -1298,6 +1301,20 @@ class Store:
                 self._t60b()
                 self.commit(persist=False)
             done.add("t60b")
+            self.cfg["migrated"] = sorted(done)
+            self.save_config(persist=False)
+        if "t60c" not in done:
+            # bản TEST v6.0: nhóm TIỆN ÍCH thêm nút Internet Download Manager (ngay sau Mister Download Manager)
+            with self.lock:
+                db = self.db
+                g = db.execute("SELECT id FROM groups WHERE UPPER(TRIM(name))='TIỆN ÍCH' ORDER BY id LIMIT 1").fetchone()
+                if g and not db.execute("SELECT 1 FROM apps WHERE src=?", (IDM_DRIVE[2],)).fetchone():
+                    m = db.execute("SELECT ord FROM apps WHERE group_id=? AND src=?", (g[0], MDM[2])).fetchone()
+                    pos = (m[0] + 1) if m else db.execute("SELECT COALESCE(MAX(ord),-1)+1 FROM apps WHERE group_id=?", (g[0],)).fetchone()[0]
+                    db.execute("UPDATE apps SET ord=ord+1 WHERE group_id=? AND ord>=?", (g[0], pos))
+                    db.execute("INSERT INTO apps(group_id, icon, name, src, args, note, ord) VALUES(?,?,?,?,?,?,?)", (g[0],) + IDM_DRIVE + (pos,))
+                self.commit(persist=False)
+            done.add("t60c")
             self.cfg["migrated"] = sorted(done)
             self.save_config(persist=False)
         if "layout510" not in done:
