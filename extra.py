@@ -780,11 +780,17 @@ Get-Disk | Where-Object { $_.BusType -eq 'USB' -and $_.Number -ne $sys } | ForEa
 def _ventoy_dir(j):
     d = data_dir("Tools", "Ventoy")
     exe = next(d.rglob("Ventoy2Disk.exe"), None)
-    if exe and time.time() - exe.stat().st_mtime < 30 * 86400:
-        return exe
+    try:                                            # bản TEST v6.1: luôn so với bản mới nhất trên GitHub (vd 1.1.19)
+        url, tag = H["gh"](r"github:ventoy/Ventoy|windows\.zip$")
+    except Exception:                               # noqa: BLE001 - không có mạng: dùng bản đã tải
+        if exe:
+            return exe
+        raise
+    ver = tag.lstrip("vV")
+    if exe and ("ventoy-" + ver) in str(exe).replace("\\", "/").lower():
+        return exe                                  # đã có đúng bản mới nhất
     import requests
-    j["text"] = "Đang tải Ventoy bản mới nhất..."
-    url, tag = H["gh"](r"github:ventoy/Ventoy|windows\.zip$")
+    j["text"] = f"Đang tải Ventoy {ver} (bản mới nhất)..."
     zp = d / "ventoy.zip"
     with requests.get(url, stream=True, timeout=30) as r:
         r.raise_for_status()
