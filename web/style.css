@@ -1544,3 +1544,14 @@ body.admin .abtn .cols{display:none}
 .ttabs > div.on{background:var(--g)!important;border-color:var(--g)!important;color:#fff!important;box-shadow:0 5px 14px -6px var(--g)}
 #pg-test,#pg-testmac{display:none;flex-direction:column}
 #pg-test.on,#pg-testmac.on{display:flex}
+/* bản TEST v6.1: khung nhật ký cao hơn, có nút ✕ thu gọn / mở lại */
+#pg-apps .crt .log,#mp-tools .crt .log{height:172px}
+.crt .crtx{position:absolute;top:9px;right:12px;z-index:3;width:24px;height:24px;border-radius:7px;border:1px solid rgba(134,239,172,.35);
+  background:rgba(0,0,0,.45);color:#86efac;font:800 13px/22px system-ui;text-align:center;cursor:pointer;opacity:.75}
+.crt .crtx:hover{opacity:1;background:#dc2626;border-color:#dc2626;color:#fff}
+.crt.shut{padding:0;background:none;box-shadow:none;margin-top:6px}
+.crt.shut::after,.crt.shut .log,.crt.shut .crtx{display:none}
+.crt .crto{display:none}
+.crt.shut .crto{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:9px;border:1px solid #cbd5e1;background:#0f1a12;color:#86efac;
+  font:700 12px system-ui;cursor:pointer;box-shadow:0 2px 0 #cbd5e1}
+.crt.shut .crto:hover{filter:brightness(1.2)}

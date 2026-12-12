@@ -1330,3 +1330,16 @@ async function embedInstall(a) {
 
 /* bản TEST v6.1: Test máy WIN + MAC chung 1 mục thanh bên, chuyển bằng 2 tab nhỏ */
 document.querySelectorAll(".ttabs").forEach(t => t.onclick = e => { const d = e.target.closest("[data-tp]"); if (d) showPage(d.dataset.tp); });
+/* bản TEST v6.1: nút ✕ thu gọn khung nhật ký (nhớ lựa chọn), nút "📜 Nhật ký" để mở lại */
+(function crtClose() {
+  let shut = false;
+  try { shut = localStorage.getItem("winaio.logshut") === "1"; } catch (e) { /* bỏ qua */ }
+  const set = v => { shut = v; try { localStorage.setItem("winaio.logshut", v ? "1" : "0"); } catch (e) { /* bỏ qua */ }
+    document.querySelectorAll(".crt").forEach(c => c.classList.toggle("shut", v)); if (typeof fitGroups === "function") setTimeout(() => window.dispatchEvent(new Event("resize")), 50); };
+  document.querySelectorAll(".crt").forEach(c => {
+    c.insertAdjacentHTML("afterbegin", `<button class="crtx" title="Thu gọn nhật ký">✕</button><button class="crto" title="Mở lại khung nhật ký">📜 Nhật ký ▲</button>`);
+    c.querySelector(".crtx").onclick = () => set(true);
+    c.querySelector(".crto").onclick = () => set(false);
+  });
+  set(shut);
+})();
