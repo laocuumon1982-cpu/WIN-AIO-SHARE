@@ -1477,3 +1477,35 @@ body.admin .admbar span:has(#lay),body.admin .admbar span:has(#nCol),body.admin 
 .tabgrid .gmove{gap:6px;margin:2px 0 8px}
 .tabgrid .gmove .ed{width:auto!important;min-width:28px;padding:0 7px!important;white-space:nowrap}
 .tabgrid .gmove .tsel{flex:1;max-width:none;min-width:0}
+
+/* bản TEST v6.1: thanh tab Thiết lập Windows - mỗi nhóm 1 màu, tab dạng nút */
+#mtabs{gap:6px;padding:6px 8px;align-items:center}
+#mtabs .gw{--g:#2563eb;--gl:#eff6ff}
+#mtabs .gp{--g:#9333ea;--gl:#faf5ff}
+#mtabs .gd{--g:#059669;--gl:#ecfdf5}
+#mtabs .mtl{font-size:11px!important;font-weight:900;letter-spacing:.8px!important;color:#fff!important;background:var(--g);border-radius:8px;
+  padding:6px 10px!important;border:none!important;margin-left:0!important;box-shadow:0 3px 8px -3px var(--g)}
+#mtabs .mtl:not(:first-child){margin-left:10px!important}
+#mtabs > div{padding:7px 13px;border-radius:10px;font-weight:750;color:var(--g)!important;background:var(--gl);
+  border:1.5px solid color-mix(in srgb,var(--g) 30%,transparent)!important;box-shadow:0 2px 0 color-mix(in srgb,var(--g) 25%,transparent);transition:transform .1s,box-shadow .1s}
+#mtabs > div:hover{transform:translateY(-1px);border-color:var(--g)!important;box-shadow:0 4px 10px -4px var(--g)}
+#mtabs > div.on{background:var(--g)!important;color:#fff!important;border-color:var(--g)!important;box-shadow:0 5px 14px -5px var(--g)}
+#mtabs > div.on .badge{background:#fff;color:var(--g)}
+body.dark #mtabs > div:not(.on){background:color-mix(in srgb,var(--g) 14%,#0f172a)}
+#mtabs{flex-wrap:wrap!important;overflow:visible!important;width:auto;max-width:100%;row-gap:7px}
+#mtabs > div{padding:7px 12px}
+/* bản TEST v6.1: thanh bên - mỗi nhóm 1 màu, mục dạng nút */
+.side .ss1{--s:#2563eb}.side .ss2{--s:#e11d48}.side .ss3{--s:#16a34a}.side .ss4{--s:#0891b2}.side .ss5{--s:#d97706}.side .ss6{--s:#7c3aed}
+.side .menu-l[class*="ss"]{color:var(--s);opacity:1;font-weight:900;display:flex;align-items:center;gap:6px}
+.side .menu-l[class*="ss"]::before{content:"";width:4px;height:12px;border-radius:2px;background:var(--s)}
+.side .nav[class*="ss"]{background:rgba(255,255,255,.72);border:1px solid color-mix(in srgb,var(--s) 22%,#dbe2ea);
+  box-shadow:0 2px 0 color-mix(in srgb,var(--s) 18%,#cfd6df);margin:4px 2px;transition:transform .1s,box-shadow .1s,background .1s}
+.side .nav[class*="ss"]:hover{background:#fff;border-color:var(--s);transform:translateY(-1px);box-shadow:0 4px 10px -5px var(--s)}
+.side .nav[class*="ss"] .ic{background:color-mix(in srgb,var(--s) 12%,#fff);border:1px solid color-mix(in srgb,var(--s) 25%,transparent)}
+.side .nav[class*="ss"].on{background:linear-gradient(180deg,color-mix(in srgb,var(--s) 88%,#fff),var(--s));border-color:var(--s);color:#fff;
+  box-shadow:0 6px 14px -6px var(--s),inset 0 1px 0 rgba(255,255,255,.35)}
+.side .nav[class*="ss"].on .ic{background:rgba(255,255,255,.22);border-color:rgba(255,255,255,.4);color:#fff}
+.side .nav[class*="ss"].on .lk{opacity:.9}
+body.dark .side .nav[class*="ss"]:not(.on){background:color-mix(in srgb,var(--s) 10%,#0f172a);border-color:color-mix(in srgb,var(--s) 30%,#1e293b)}
+.side.tight .nav[class*="ss"]{margin:2px 2px}
+.side.tight3 .nav[class*="ss"]{margin:1px 2px}
