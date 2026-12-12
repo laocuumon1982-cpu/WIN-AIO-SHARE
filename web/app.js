@@ -161,6 +161,7 @@ function setAdmin(on) {
   $("bLock").textContent = on ? "🔓 Admin: đang mở" : "🔒 Admin";
   $("bLock").classList.toggle("admin-on", on);
   $("lk-settings").hidden = on;
+  if (G.length) renderGroups();          // bản TEST: Admin dùng bố cục cũ (kéo thả), thường dùng tab nhỏ
   showPage(page);
 }
 async function unlock() {
