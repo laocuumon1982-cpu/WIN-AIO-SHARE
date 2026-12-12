@@ -91,8 +91,8 @@ const PAGES = {
   backup: ["Sao lưu", "Thư mục người dùng · Zalo · Zalo nhiều tài khoản · Trình duyệt · Chuyển phần mềm sang Win mới"],
   apps: ["Cài phần mềm WIN", "Bấm 1 nút để cài ngay, hoặc chọn nhiều mục rồi bấm ▶ Cài mục đã chọn"],
   power: ["Nguồn & Ổ USB", "Tắt máy khẩn cấp · Khóa máy · Hẹn giờ tắt · Tháo ổ USB an toàn"],
-  testmac: ["Test máy MAC", "SoiMac - kiểm tra Mac cũ trước khi mua: chép ra USB, mở bằng Safari ngay trên máy Mac"],
-  test: ["Test máy WIN", "Kiểm tra màn hình, cảm ứng, bàn phím, loa, micro, trackpad, webcam, pin laptop, hiệu năng"],
+  testmac: ["Test máy", "SoiMac - kiểm tra Mac cũ trước khi mua: chép ra USB, mở bằng Safari ngay trên máy Mac"],
+  test: ["Test máy", "Kiểm tra màn hình, cảm ứng, bàn phím, loa, micro, trackpad, webcam, pin laptop, hiệu năng"],
   macsoft: ["Cài phần mềm MAC", "Phần mềm cho máy Mac tải thẳng từ máy chủ chính chủ - tải về rồi chép sang Mac, hoặc chép link mở trên Mac"],
   mac: ["Kho bộ cài MAC", "Bộ cài macOS chính chủ Apple: Tahoe, Sequoia, Sonoma, Ventura... về tới Lion - tải thẳng từ máy chủ Apple · macUSB · Apple Configurator 2"],
   ios: ["Kho Firmware iOS", "3uTools · Firmware IPSW cho iPhone, iPad, iPod, Apple TV, Mac chip M - danh sách theo ipsw.me, tải từ máy chủ Apple"],
@@ -131,7 +131,8 @@ function showPage(p) {
   page = p;
   const locked = p === "settings" && !ADMIN;
   document.querySelectorAll(".page").forEach(x => x.classList.toggle("on", x.id === (locked ? "pg-locked" : "pg-" + p)));
-  document.querySelectorAll(".nav").forEach(x => x.classList.toggle("on", x.dataset.p === p));
+  document.querySelectorAll(".nav").forEach(x => x.classList.toggle("on", x.dataset.p === (p === "testmac" ? "test" : p)));   // Test máy WIN + MAC chung 1 mục
+  document.querySelectorAll(".ttabs [data-tp]").forEach(x => x.classList.toggle("on", x.dataset.tp === p));
   $("ptitle").textContent = PAGES[p][0];
   const nv = document.querySelector(`.nav[data-p="${p}"] .ic`); if ($("picon") && nv) $("picon").textContent = nv.textContent;
   $("psub").textContent = PAGES[p][1];
@@ -317,7 +318,7 @@ function renderTabs(cards, q) {
   if (!ADMIN) el.querySelectorAll(".gcard").forEach(card => {           // dòng tiêu đề 4 cột (thẳng hàng với nhãn trên nút)
     const first = card.querySelector(".arow"); if (!first) return;
     first.insertAdjacentHTML("beforebegin", `<div class="arow colhd"><span class="chk"></span><div class="abtn hd"><span class="ai"></span><span class="an"></span>
-      <span class="cols"><span class="c-inst">Đã có trên máy</span><span class="c-upd">Update</span><span class="c-gpu">GPU</span><span class="c-src">Nguồn tải</span></span></div></div>`);
+      <span class="cols"><span class="c-inst">Trên máy</span><span class="c-upd">Update</span><span class="c-gpu">GPU</span><span class="c-src">Nguồn tải</span></span></div></div>`);
   });
   const nc = tabCols();
   if (ADMIN) el.querySelectorAll(".gcard").forEach(card => {           // nút di chuyển nhóm kiểu tab
@@ -1166,7 +1167,6 @@ function tiles() {
       : c.winget == null || w.state === "check" ? ["winget", "run", "Đang kiểm tra", ""]
       : !c.winget ? ["winget", "off", "Không có", "Không có winget - nút WINGET sẽ lỗi"]
       : ["winget", "ok", w.cur || "Có sẵn", w.state === "ok" ? "Đã là bản mới nhất" : ""],
-    ["Hàng đợi", run ? "run" : "ok", run ? `${q} đang cài` : "Trống", run ? `${q} mục đang cài / chờ` : "Không có gì đang cài"],
     ["Hẹn tắt máy", ST.shutdown_at ? "run" : "off", ST.shutdown_at ? "Tắt " + new Date(ST.shutdown_at * 1000).toLocaleTimeString("vi-VN", {hour: "2-digit", minute: "2-digit"}) : "Chưa hẹn", ""],
     ["Chế độ Admin", ADMIN ? "run" : "off", ADMIN ? "Đang mở" : "Đã khóa", ADMIN ? "Đang mở - có thể sửa nút" : ""]];
   const html = T.map(([n, s, d, l]) => `<div class="raised tile" title="${esc(n + ": " + (l || d))}">${led(s)}<div class="tx"><b>${n}</b><small class="s-${s}">${esc(d)}</small></div></div>`).join("");
@@ -1327,3 +1327,6 @@ async function embedInstall(a) {
   if (!dest) return;
   const r = await runJob("embed_install", "Cài " + a.name, [name, dest]); if (r.ok) doneBox(a.name, r.result);
 }
+
+/* bản TEST v6.1: Test máy WIN + MAC chung 1 mục thanh bên, chuyển bằng 2 tab nhỏ */
+document.querySelectorAll(".ttabs").forEach(t => t.onclick = e => { const d = e.target.closest("[data-tp]"); if (d) showPage(d.dataset.tp); });

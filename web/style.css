@@ -1537,3 +1537,10 @@ body.admin .abtn .cols{display:none}
 .abtn .c-inst{width:60px}.abtn .c-upd{width:58px}.abtn .c-gpu{width:36px}.abtn .c-src{width:76px}
 .abtn.hd .cols > span{font-size:9.5px;white-space:normal}
 .arow.colhd{margin-bottom:0!important;margin-top:-4px}
+
+.ttabs{flex:none;margin:2px 0 10px}
+.ttabs > div{padding:8px 18px;font-size:14px}
+.ttabs > div[data-tp="test"]{--g:#2563eb}.ttabs > div[data-tp="testmac"]{--g:#16a34a}
+.ttabs > div.on{background:var(--g)!important;border-color:var(--g)!important;color:#fff!important;box-shadow:0 5px 14px -6px var(--g)}
+#pg-test,#pg-testmac{display:none;flex-direction:column}
+#pg-test.on,#pg-testmac.on{display:flex}
