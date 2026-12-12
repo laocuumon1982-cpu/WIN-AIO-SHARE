@@ -216,6 +216,14 @@ function renderGroups() {
       ${rows || '<div class="logl">(chưa có nút)</div>'}
       <button class="addbtn adm" data-act="add">＋ Thêm phần mềm</button></div>`};
   });
+  $("groups").classList.remove("tabgrid");
+  $("atabs").hidden = ADMIN;
+  if (!ADMIN) {                                   // bản TEST v6.0: chia tab nhỏ, nút to (Admin vẫn thấy bố cục cũ để sắp xếp)
+    renderTabs(cards.map((x, i) => ({...x, name: G[i].name, napps: G[i].apps.length})), q);
+    $("s-total").textContent = allApps().length;
+    updSel();
+    return;
+  }
   $("groups").style.setProperty("--ncol", NCOL);
   $("groups").classList.toggle("lgrid", LAYOUT === "grid");
   $("groups").classList.toggle("fitgrid", LAYOUT === "fit");
@@ -232,6 +240,38 @@ function renderGroups() {
   if ($("lay")) { $("lay").value = LAYOUT; $("nCol").parentElement.hidden = LAYOUT === "fit"; }
   $("s-total").textContent = allApps().length;
   updSel();
+}
+/* ---------------------------------------------------------------- bản TEST v6.0: tab nhỏ trong Cài phần mềm WIN */
+const APP_TABS = [
+  ["⭐", "Văn phòng", "#e11d48", ["MICROSOFT OFFICE", "ARTCRAFT OFFICE", "OFFICE", "VĂN PHÒNG - PDF", "BỘ GÕ TIẾNG VIỆT", "NÉN - GIẢI NÉN"]],
+  ["🌐", "Internet & Liên lạc", "#2563eb", ["TRÌNH DUYỆT WEB", "NHẮN TIN - HỌP", "HỖ TRỢ TỪ XA"]],
+  ["🎬", "Video · Ảnh · AI", "#9333ea", ["ĐA PHƯƠNG TIỆN", "EDIT VIDEO / SUB / TTS", "ĐỒ HỌA - ẢNH"]],
+  ["🛠️", "Tiện ích & Hệ thống", "#0d9488", ["TIỆN ÍCH", "AVL", "UNINSTALLER TOOL", "THƯ VIỆN HỆ THỐNG", "GIẢ LẬP ANDROID", "LẬP TRÌNH"]],
+  ["🔑", "Active & Kho", "#d97706", ["ACTIVE", "KHO PHẦN MỀM"]],
+];
+let ATAB = 0;
+try { ATAB = +localStorage.getItem("winaio.atab") || 0; } catch (e) { /* trình duyệt chặn lưu */ }
+function renderTabs(cards, q) {
+  const el = $("groups"), up = s => (s || "").toUpperCase().trim();
+  const tabs = APP_TABS.map(t => ({t, cards: []}));
+  const other = {t: ["📦", "Nhóm khác", "#64748b", []], cards: []};
+  cards.forEach(c => { const i = APP_TABS.findIndex(t => t[3].includes(up(c.name)));
+    (i < 0 ? other : tabs[i]).cards.push(c); });
+  tabs.forEach(t => t.cards.sort((a, b) => t.t[3].indexOf(up(a.name)) - t.t[3].indexOf(up(b.name))));
+  if (other.cards.length) tabs.push(other);
+  if (ATAB >= tabs.length) ATAB = 0;
+  const hitN = c => q ? Math.round(c.w ? c.w - 1.7 : 0) : c.napps;
+  const selN = t => t.cards.reduce((s, c) => s + (G.find(g => g.id === c.gid)?.apps || []).filter(a => picked.has(a.id)).length, 0);
+  $("atabs").innerHTML = tabs.map((t, i) => { const n = t.cards.reduce((s, c) => s + hitN(c), 0), sn = selN(t);
+    return `<div class="atab${!q && i === ATAB ? " on" : ""}${q && !n ? " dim" : ""}" data-i="${i}" style="--c:${t.t[2]}"><i>${t.t[0]}</i>
+      <div>${esc(t.t[1])} <span class="cnt">${n}</span>${sn ? `<span class="cnt sel" title="Đã chọn trong tab này">✓ ${sn}</span>` : ""}<small>${t.cards.length} nhóm</small></div></div>`; }).join("")
+    + (q ? `<div class="atabq">🔎 Kết quả tìm trong tất cả các tab</div>` : "");
+  $("atabs").onclick = e => { const d = e.target.closest(".atab"); if (!d) return;
+    ATAB = +d.dataset.i; try { localStorage.setItem("winaio.atab", ATAB); } catch (x) { /* bỏ qua */ }
+    if ($("q").value) $("q").value = ""; renderGroups(); };
+  const show = q ? tabs.flatMap(t => t.cards).filter(c => c.w) : tabs[ATAB].cards;
+  el.classList.remove("lgrid", "fitgrid", "notag"); el.classList.add("tabgrid"); el.style.zoom = "";
+  el.innerHTML = show.map(c => c.html).join("") || '<div class="logl">Không có phần mềm nào khớp.</div>';
 }
 /* Tự vừa màn hình: xếp các nhóm kiểu "gạch" vào nhiều cột (nhóm kế tiếp vào cột đang thấp nhất),
    tăng số cột cho tới khi không còn phải kéo; vẫn chưa vừa thì thu nhỏ cả khối (tối đa còn 70%). */
