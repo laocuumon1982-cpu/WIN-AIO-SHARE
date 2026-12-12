@@ -298,14 +298,23 @@ function renderTabs(cards, q) {
   const show = q ? view.flatMap(v => v.cards).filter(c => c.w) : (view.find(v => v.i === ATAB)?.cards || []);
   el.classList.remove("lgrid", "fitgrid", "notag"); el.classList.add("tabgrid"); el.style.zoom = "";
   el.innerHTML = show.map(c => c.html).join("") || `<div class="logl">${q ? "Không có phần mềm nào khớp." : ADMIN ? "Tab này chưa có nhóm - bấm ＋ Thêm nhóm vào tab này." : "Tab trống."}</div>`;
+  const nc = tabCols();
   if (ADMIN) el.querySelectorAll(".gcard").forEach(card => {           // nút di chuyển nhóm kiểu tab
     const gid = +card.dataset.g, ti = TMODEL.findIndex(t => t.groups.includes(gid)), k = ti >= 0 ? TMODEL[ti].groups.indexOf(gid) : -1;
+    const n = ti >= 0 ? TMODEL[ti].groups.length : 0;
     const mv = card.querySelector(".gmove"); if (!mv) return;
-    mv.innerHTML = `<button class="ed sm" data-act="tprev" title="Đưa nhóm lên trước"${k <= 0 ? " disabled" : ""}>◀</button>
-      <button class="ed sm" data-act="tnext" title="Đưa nhóm ra sau"${ti < 0 || k >= TMODEL[ti].groups.length - 1 ? " disabled" : ""}>▶</button>
+    mv.innerHTML = `<button class="ed sm" data-act="tprev" title="Sang trái (đổi chỗ với nhóm bên trái)"${k <= 0 ? " disabled" : ""}>◀</button>
+      <button class="ed sm" data-act="tup" title="Lên trên (đổi chỗ với nhóm ở hàng trên)"${k < nc ? " disabled" : ""}>▲</button>
+      <button class="ed sm" data-act="tdown" title="Xuống dưới (đổi chỗ với nhóm ở hàng dưới, hoặc xuống cuối)"${ti < 0 || Math.floor(k / nc) >= Math.floor((n - 1) / nc) ? " disabled" : ""}>▼</button>
+      <button class="ed sm" data-act="tnext" title="Sang phải (đổi chỗ với nhóm bên phải)"${ti < 0 || k >= n - 1 ? " disabled" : ""}>▶</button>
       <button class="ed sm" data-act="gsort" title="Xếp nút trong nhóm theo tên A → Z">A→Z</button>
       <select class="tsel" data-act="tmove" title="Chuyển nhóm sang tab khác">${TMODEL.map((t, i) => `<option value="${i}"${i === ti ? " selected" : ""}>${esc(t.icon)} ${esc(t.name)}</option>`).join("")}</select>`;
   });
+}
+/* số cột đang hiện của lưới tab (3, màn hình hẹp 2) */
+function tabCols() {
+  const t = getComputedStyle($("groups")).gridTemplateColumns || "";
+  return Math.max(1, t.split(" ").filter(Boolean).length || 3);
 }
 /* nhóm: đổi chỗ trong tab / chuyển tab */
 function tabPlace(m, gid, ti, beforeGid, after) {
@@ -564,10 +573,12 @@ $("groups").onclick = async e => {
   else if (act === "edit") editApp(a, gid);
   else if (act === "add") editApp(null, gid);
   else if (act === "gedit") { const n = await promptBox("Đổi tên nhóm", "Tên nhóm:", g.name); if (n !== null) { await api("save_group", gid, n); loadGroups(); } }
-  else if (act === "tprev" || act === "tnext") {
+  else if (["tprev", "tnext", "tup", "tdown"].includes(act)) {
     const m = tabModel(), ti = m.findIndex(t => t.groups.includes(gid)); if (ti < 0) return;
-    const L = m[ti].groups, k = L.indexOf(gid), j = k + (act === "tprev" ? -1 : 1);
-    if (j < 0 || j >= L.length) return;
+    const L = m[ti].groups, k = L.indexOf(gid), nc = tabCols();
+    let j = k + {tprev: -1, tnext: 1, tup: -nc, tdown: nc}[act];
+    if (act === "tdown" && j >= L.length) j = L.length - 1;          // hàng dưới chưa đủ nhóm -> xuống vị trí cuối
+    if (j < 0 || j >= L.length || j === k) return;
     [L[k], L[j]] = [L[j], L[k]]; await saveTabs(m);
     const el = document.querySelector(`.gcard[data-g="${gid}"]`);
     if (el) { el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 900); }
