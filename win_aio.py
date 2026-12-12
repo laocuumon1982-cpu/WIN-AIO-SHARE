@@ -460,9 +460,14 @@ _CTX_ALL = [c[0] for c in CTX_ITEMS]
 TOOLS = [
     ("ext", "THIẾT LẬP WINDOWS", "👁 Hiện đuôi file", "ps",
      "Set-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced' HideFileExt 0", ""),
+    ("hidden", "THIẾT LẬP WINDOWS", "🙈 Hiện file ẩn", "ps",
+     "Set-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced' Hidden 1; "
+     "(New-Object -ComObject Shell.Application).Windows() | ForEach-Object { try { $_.Refresh() } catch {} }; "
+     "'Đã bật hiện file và thư mục ẩn (cửa sổ File Explorer đang mở sẽ tự làm mới)'", ""),
     ("thispc", "THIẾT LẬP WINDOWS", "🖥 This PC ra Desktop", "ps",
      "$k='HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\HideDesktopIcons\\NewStartPanel'; "
      "New-Item $k -Force | Out-Null; Set-ItemProperty $k '{20D04FE0-3AEA-1069-A2D8-08002B30309D}' 0", ""),
+    ("tz", "THIẾT LẬP WINDOWS", "🕒 Múi giờ Việt Nam", "cmd", 'tzutil /s "SE Asia Standard Time" && w32tm /resync', ""),
     ("faststart", "THIẾT LẬP WINDOWS", "⚡ Tắt Fast Startup", "ps",
      "Set-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Power' HiberbootEnabled 0", ""),
     ("hiber", "THIẾT LẬP WINDOWS", "💤 Tắt ngủ đông", "cmd", "powercfg -h off", ""),
@@ -471,7 +476,6 @@ TOOLS = [
      "Set-ItemProperty -Path $k -Name InitialKeyboardIndicators -Value '2' -Type String }; "
      "if(-not [Console]::NumberLock){ (New-Object -ComObject WScript.Shell).SendKeys('{NUMLOCK}') }; "
      "'Đã bật: Num Lock tự sáng ở màn hình đăng nhập và khi vào Windows'", ""),
-    ("tz", "THIẾT LẬP WINDOWS", "🕒 Múi giờ Việt Nam", "cmd", 'tzutil /s "SE Asia Standard Time" && w32tm /resync', ""),
     ("restart_explorer", "THIẾT LẬP WINDOWS", "🔄 Khởi động lại Explorer", "cmd", "taskkill /f /im explorer.exe & start explorer.exe", ""),
     ("arrow_off", "THIẾT LẬP WINDOWS", "🏹 Xóa mũi tên shortcut", "ps",
      "$k='HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Shell Icons'; New-Item $k -Force | Out-Null; "
