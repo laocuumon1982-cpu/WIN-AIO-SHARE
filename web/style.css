@@ -1465,3 +1465,15 @@ body.dark #atabs .atab:not(.on){background:#1e293b;border-color:#334155;color:#e
 .tabgrid .gcard .arow{margin-bottom:9px!important}
 .tabgrid .gcard input[type=checkbox]{transform:scale(1.35)}
 .tabgrid .gcard .ghead h4{font-size:15px!important}
+#atabs .atab.add{font-size:14px;color:#64748b;border-style:dashed;padding:11px 16px}
+#atabs .atab.drop-in{outline:3px dashed var(--c,#16a34a);outline-offset:2px}
+#atabadm{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0 0;padding:8px 12px;border-radius:12px;background:#fff7ed;border:1px dashed #fdba74}
+#atabadm[hidden]{display:none}
+#atabadm .sep{width:1px;height:22px;background:#fdba74;margin:0 4px}
+#atabadm .hint{flex-basis:100%;font-size:12px;color:#9a3412}
+body.dark #atabadm{background:#2a1d10;border-color:#9a3412}
+.tabgrid .gmove .tsel{height:24px;font-size:12px;border-radius:6px;max-width:170px}
+body.admin .admbar span:has(#lay),body.admin .admbar span:has(#nCol),body.admin .admbar #bArrange,body.admin .admbar #bAddGroup{display:none!important}
+.tabgrid .gmove{gap:6px;margin:2px 0 8px}
+.tabgrid .gmove .ed{width:auto!important;min-width:28px;padding:0 7px!important;white-space:nowrap}
+.tabgrid .gmove .tsel{flex:1;max-width:none;min-width:0}

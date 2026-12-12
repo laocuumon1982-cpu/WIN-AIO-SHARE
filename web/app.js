@@ -180,7 +180,7 @@ $("lkOpen").onclick = openSettings;
 
 /* ---------------------------------------------------------------- Cài phần mềm */
 let FIT_N = 0;
-async function loadGroups() { const r = await api("groups"); G = r.groups; NCOL = r.columns; LAYOUT = r.layout || "grid"; FIT_N = r.fit_n || 0; renderGroups(); }
+async function loadGroups() { const r = await api("groups"); G = r.groups; NCOL = r.columns; LAYOUT = r.layout || "grid"; FIT_N = r.fit_n || 0; TABS = r.tabs || null; renderGroups(); }
 function allApps() { return G.flatMap(g => g.apps); }
 function renderGroups() {
   const q = norm($("q").value.trim());
@@ -218,8 +218,7 @@ function renderGroups() {
       <button class="addbtn adm" data-act="add">＋ Thêm phần mềm</button></div>`};
   });
   $("groups").classList.remove("tabgrid");
-  $("atabs").hidden = ADMIN;
-  if (!ADMIN) {                                   // bản TEST v6.0: chia tab nhỏ, nút to (Admin vẫn thấy bố cục cũ để sắp xếp)
+  {                                               // bản TEST v6.0: chia tab nhỏ, nút to - sắp xếp / thêm nhóm, nút ngay trong tab (Admin)
     renderTabs(cards.map((x, i) => ({...x, name: G[i].name, napps: G[i].apps.length})), q);
     $("s-total").textContent = allApps().length;
     updSel();
@@ -242,7 +241,8 @@ function renderGroups() {
   $("s-total").textContent = allApps().length;
   updSel();
 }
-/* ---------------------------------------------------------------- bản TEST v6.0: tab nhỏ trong Cài phần mềm WIN */
+/* ---------------------------------------------------------------- bản TEST v6.0: tab nhỏ trong Cài phần mềm WIN
+   Cách chia tab lưu trong config.json (app_tabs: tên, biểu tượng, màu, id nhóm theo thứ tự). Chưa lưu lần nào thì chia theo tên nhóm. */
 const APP_TABS = [
   ["⭐", "Văn phòng", "#e11d48", ["MICROSOFT OFFICE", "ARTCRAFT OFFICE", "OFFICE", "VĂN PHÒNG - PDF", "BỘ GÕ TIẾNG VIỆT", "NÉN - GIẢI NÉN"]],
   ["🌐", "Internet & Liên lạc", "#2563eb", ["TRÌNH DUYỆT WEB", "NHẮN TIN - HỌP", "HỖ TRỢ TỪ XA"]],
@@ -250,30 +250,118 @@ const APP_TABS = [
   ["🛠️", "Tiện ích & Hệ thống", "#0d9488", ["TIỆN ÍCH", "AVL", "UNINSTALLER TOOL", "THƯ VIỆN HỆ THỐNG", "GIẢ LẬP ANDROID", "LẬP TRÌNH"]],
   ["🔑", "Active & Kho", "#d97706", ["ACTIVE", "KHO PHẦN MỀM"]],
 ];
-let ATAB = 0;
+const TAB_COLORS = ["#e11d48", "#2563eb", "#9333ea", "#0d9488", "#d97706", "#16a34a", "#db2777", "#0891b2", "#64748b"];
+let ATAB = 0, TABS = null, TMODEL = [];
 try { ATAB = +localStorage.getItem("winaio.atab") || 0; } catch (e) { /* trình duyệt chặn lưu */ }
-function renderTabs(cards, q) {
-  const el = $("groups"), up = s => (s || "").toUpperCase().trim();
-  const tabs = APP_TABS.map(t => ({t, cards: []}));
-  const other = {t: ["📦", "Nhóm khác", "#64748b", []], cards: []};
-  cards.forEach(c => { const i = APP_TABS.findIndex(t => t[3].includes(up(c.name)));
-    (i < 0 ? other : tabs[i]).cards.push(c); });
-  tabs.forEach(t => t.cards.sort((a, b) => t.t[3].indexOf(up(a.name)) - t.t[3].indexOf(up(b.name))));
-  if (other.cards.length) tabs.push(other);
-  if (ATAB >= tabs.length) ATAB = 0;
-  const hitN = c => q ? Math.round(c.w ? c.w - 1.7 : 0) : c.napps;
-  const selN = t => t.cards.reduce((s, c) => s + (G.find(g => g.id === c.gid)?.apps || []).filter(a => picked.has(a.id)).length, 0);
-  $("atabs").innerHTML = tabs.map((t, i) => { const n = t.cards.reduce((s, c) => s + hitN(c), 0), sn = selN(t);
-    return `<div class="atab${!q && i === ATAB ? " on" : ""}${q && !n ? " dim" : ""}" data-i="${i}" style="--c:${t.t[2]}"><i>${t.t[0]}</i>
-      <div>${esc(t.t[1])} <span class="cnt">${n}</span>${sn ? `<span class="cnt sel" title="Đã chọn trong tab này">✓ ${sn}</span>` : ""}<small>${t.cards.length} nhóm</small></div></div>`; }).join("")
-    + (q ? `<div class="atabq">🔎 Kết quả tìm trong tất cả các tab</div>` : "");
-  $("atabs").onclick = e => { const d = e.target.closest(".atab"); if (!d) return;
-    ATAB = +d.dataset.i; try { localStorage.setItem("winaio.atab", ATAB); } catch (x) { /* bỏ qua */ }
-    if ($("q").value) $("q").value = ""; renderGroups(); };
-  const show = q ? tabs.flatMap(t => t.cards).filter(c => c.w) : tabs[ATAB].cards;
-  el.classList.remove("lgrid", "fitgrid", "notag"); el.classList.add("tabgrid"); el.style.zoom = "";
-  el.innerHTML = show.map(c => c.html).join("") || '<div class="logl">Không có phần mềm nào khớp.</div>';
+const upN = s => (s || "").toUpperCase().trim();
+/* model đầy đủ (giữ cả id nhóm đang bị ẩn) + nhóm chưa thuộc tab nào: theo tên mặc định, không có thì vào tab cuối */
+function tabModel() {
+  const m = TABS && TABS.length ? TABS.map(t => ({...t, groups: [...t.groups]}))
+    : APP_TABS.map(t => ({icon: t[0], name: t[1], color: t[2], groups: G.filter(g => t[3].includes(upN(g.name)))
+        .sort((x, y) => t[3].indexOf(upN(x.name)) - t[3].indexOf(upN(y.name))).map(g => g.id)}));
+  if (!m.length) m.push({icon: "📦", name: "Nhóm khác", color: "#64748b", groups: []});
+  const has = new Set(m.flatMap(t => t.groups));
+  G.forEach(g => { if (has.has(g.id)) return;
+    const d = APP_TABS.findIndex(t => t[3].includes(upN(g.name)));
+    const tgt = m.find(t => d >= 0 && t.name === APP_TABS[d][1]) || m[m.length - 1];
+    tgt.groups.push(g.id); });
+  return m;
 }
+async function saveTabs(m, msg) {
+  TABS = m.map(t => ({icon: t.icon, name: t.name, color: t.color, groups: t.groups}));
+  try { await api("tabs_save", TABS); if (msg) toast(msg); } catch (x) { toast(String(x), "err"); }
+  renderGroups();
+}
+function setTab(i) { ATAB = i; try { localStorage.setItem("winaio.atab", i); } catch (x) { /* bỏ qua */ } }
+function renderTabs(cards, q) {
+  const el = $("groups"), byId = new Map(cards.map(c => [c.gid, c]));
+  TMODEL = tabModel();
+  const view = TMODEL.map((t, i) => ({t, i, cards: t.groups.map(id => byId.get(id)).filter(Boolean)}))
+    .filter(v => ADMIN || v.cards.length);                      // ngoài Admin: ẩn tab trống (vd đăng nhập thường không có ACTIVE)
+  if (!view.some(v => v.i === ATAB)) ATAB = view.length ? view[0].i : 0;
+  const hitN = c => q ? Math.round(c.w ? c.w - 1.7 : 0) : c.napps;
+  const selN = v => v.cards.reduce((s, c) => s + (G.find(g => g.id === c.gid)?.apps || []).filter(a => picked.has(a.id)).length, 0);
+  $("atabs").innerHTML = view.map(v => { const n = v.cards.reduce((s, c) => s + hitN(c), 0), sn = selN(v);
+    return `<div class="atab${!q && v.i === ATAB ? " on" : ""}${q && !n ? " dim" : ""}" data-i="${v.i}" style="--c:${esc(v.t.color)}"><i>${esc(v.t.icon)}</i>
+      <div>${esc(v.t.name)} <span class="cnt">${n}</span>${sn ? `<span class="cnt sel" title="Đã chọn trong tab này">✓ ${sn}</span>` : ""}<small>${v.cards.length} nhóm</small></div></div>`; }).join("")
+    + (ADMIN && !q ? `<div class="atab add" data-tact="tadd" title="Thêm tab mới">＋ Tab</div>` : "")
+    + (q ? `<div class="atabq">🔎 Kết quả tìm trong tất cả các tab</div>` : "");
+  const cur = TMODEL[ATAB];
+  $("atabadm").hidden = !ADMIN || !!q;
+  if (ADMIN && cur) $("atabadm").innerHTML = `<b style="color:${esc(cur.color)}">${esc(cur.icon)} ${esc(cur.name)}</b>
+    <button class="btn sm" data-tact="tedit">✎ Đổi tên / biểu tượng / màu</button>
+    <button class="btn sm" data-tact="tleft" title="Đưa tab sang trái">◀</button><button class="btn sm" data-tact="tright" title="Đưa tab sang phải">▶</button>
+    <button class="btn sm" data-tact="tdel" title="Xóa tab (các nhóm bên trong chuyển sang tab khác)">🗑 Xóa tab</button>
+    <span class="sep"></span><button class="btn sm red" data-tact="gadd">＋ Thêm nhóm vào tab này</button>
+    <button class="btn sm" data-tact="tsort" title="Xếp các nút trong từng nhóm của tab này theo tên">🔤 Xếp nút A → Z</button>
+    <span class="hint">Kéo tên nhóm <b>⠿</b> để đổi chỗ · thả nhóm lên một tab để chuyển sang tab đó · kéo nút để đổi vị trí / chuyển nhóm (giữ trên tab 1 giây để mở tab) · ＋ Thêm phần mềm ở cuối mỗi nhóm</span>`;
+  const show = q ? view.flatMap(v => v.cards).filter(c => c.w) : (view.find(v => v.i === ATAB)?.cards || []);
+  el.classList.remove("lgrid", "fitgrid", "notag"); el.classList.add("tabgrid"); el.style.zoom = "";
+  el.innerHTML = show.map(c => c.html).join("") || `<div class="logl">${q ? "Không có phần mềm nào khớp." : ADMIN ? "Tab này chưa có nhóm - bấm ＋ Thêm nhóm vào tab này." : "Tab trống."}</div>`;
+  if (ADMIN) el.querySelectorAll(".gcard").forEach(card => {           // nút di chuyển nhóm kiểu tab
+    const gid = +card.dataset.g, ti = TMODEL.findIndex(t => t.groups.includes(gid)), k = ti >= 0 ? TMODEL[ti].groups.indexOf(gid) : -1;
+    const mv = card.querySelector(".gmove"); if (!mv) return;
+    mv.innerHTML = `<button class="ed sm" data-act="tprev" title="Đưa nhóm lên trước"${k <= 0 ? " disabled" : ""}>◀</button>
+      <button class="ed sm" data-act="tnext" title="Đưa nhóm ra sau"${ti < 0 || k >= TMODEL[ti].groups.length - 1 ? " disabled" : ""}>▶</button>
+      <button class="ed sm" data-act="gsort" title="Xếp nút trong nhóm theo tên A → Z">A→Z</button>
+      <select class="tsel" data-act="tmove" title="Chuyển nhóm sang tab khác">${TMODEL.map((t, i) => `<option value="${i}"${i === ti ? " selected" : ""}>${esc(t.icon)} ${esc(t.name)}</option>`).join("")}</select>`;
+  });
+}
+/* nhóm: đổi chỗ trong tab / chuyển tab */
+function tabPlace(m, gid, ti, beforeGid, after) {
+  m.forEach(t => { t.groups = t.groups.filter(x => x !== gid); });
+  const L = m[ti].groups; let k = beforeGid == null ? L.length : L.indexOf(beforeGid);
+  if (k < 0) k = L.length; else if (after && beforeGid != null) k += 1;
+  L.splice(k, 0, gid);
+}
+$("atabs").onclick = async e => {
+  const ad = e.target.closest("[data-tact]"); if (ad) return tabAct(ad.dataset.tact);
+  const d = e.target.closest(".atab[data-i]"); if (!d) return;
+  setTab(+d.dataset.i); if ($("q").value) $("q").value = ""; renderGroups();
+};
+$("atabadm").onclick = e => { const b = e.target.closest("[data-tact]"); if (b) tabAct(b.dataset.tact); };
+function tabEdit(t) {
+  let col = t ? t.color : TAB_COLORS[TMODEL.length % TAB_COLORS.length];
+  return dialog({title: t ? "Sửa tab" : "Thêm tab", width: 460, body: `<div class="msg">Tên tab</div><input id="tnm" style="width:100%" value="${esc(t ? t.name : "Tab mới")}">
+      <div class="msg" style="margin-top:8px">Biểu tượng (emoji)</div><input id="tic" style="width:90px" value="${esc(t ? t.icon : "📦")}">
+      <div class="msg" style="margin-top:8px">Màu</div><div id="tcol" style="display:flex;gap:6px;flex-wrap:wrap">${TAB_COLORS.map(c =>
+        `<span data-c="${c}" style="width:26px;height:26px;border-radius:8px;cursor:pointer;background:${c};outline:${c === col ? "3px solid #111" : "none"};outline-offset:1px"></span>`).join("")}</div>`,
+    buttons: [{text: "Hủy", value: null}, {text: "💾 Lưu", cls: "red", def: true, click: c => ({name: c.q("#tnm").value.trim() || "Tab mới", icon: c.q("#tic").value.trim() || "📦", color: col})}],
+    onOpen: c => { c.q("#tcol").onclick = e => { const s = e.target.closest("[data-c]"); if (!s) return; col = s.dataset.c;
+      c.q("#tcol").querySelectorAll("span").forEach(x => { x.style.outline = x === s ? "3px solid #111" : "none"; }); }; }});
+}
+async function tabAct(act) {
+  const m = tabModel(), cur = m[ATAB];
+  if (act === "tadd") { const r = await tabEdit(null); if (!r) return; m.push({...r, groups: []}); setTab(m.length - 1); return saveTabs(m, "Đã thêm tab " + r.name); }
+  if (!cur) return;
+  if (act === "tedit") { const r = await tabEdit(cur); if (!r) return; Object.assign(cur, r); return saveTabs(m, "Đã lưu tab"); }
+  if (act === "tleft" || act === "tright") {
+    const j = ATAB + (act === "tleft" ? -1 : 1); if (j < 0 || j >= m.length) return;
+    [m[ATAB], m[j]] = [m[j], m[ATAB]]; setTab(j); return saveTabs(m);
+  }
+  if (act === "tdel") {
+    if (m.length <= 1) return toast("Phải còn ít nhất 1 tab", "err");
+    const to = ATAB > 0 ? ATAB - 1 : 1;
+    if (!(await confirmBox("Xóa tab", `Xóa tab "${cur.name}"? ${cur.groups.length} nhóm bên trong sẽ chuyển sang tab "${m[to].name}" (không mất nút nào).`, "🗑 Xóa tab"))) return;
+    m[to].groups.push(...cur.groups); m.splice(ATAB, 1); setTab(to > ATAB ? to - 1 : to); return saveTabs(m, "Đã xóa tab");
+  }
+  if (act === "gadd") {
+    const n = await promptBox("Thêm nhóm", `Tên nhóm mới (thêm vào tab "${cur.name}"):`, "NHÓM MỚI"); if (n === null) return;
+    const id = await api("save_group", 0, n); const r = await api("groups"); G = r.groups;
+    const gid = typeof id === "number" ? id : Math.max(...G.map(g => g.id));
+    tabPlace(m, gid, ATAB, null, false); return saveTabs(m, "Đã thêm nhóm " + n.toUpperCase());
+  }
+  if (act === "tsort") {
+    if (!(await confirmBox("Xếp nút A → Z", `Xếp các nút trong ${cur.groups.length} nhóm của tab "${cur.name}" theo tên A → Z?`, "🔤 Xếp"))) return;
+    for (const gid of cur.groups) if (G.some(g => g.id === gid)) await api("sort_group", gid);
+    toast("Đã xếp nút theo tên"); return loadGroups();
+  }
+}
+$("groups").addEventListener("change", async e => {
+  const s = e.target.closest('[data-act="tmove"]'); if (!s) return;
+  const gid = +s.closest(".gcard").dataset.g, m = tabModel(), ti = +s.value;
+  tabPlace(m, gid, ti, null, false); saveTabs(m, `Đã chuyển nhóm sang tab "${m[ti].name}"`);
+});
 /* Tự vừa màn hình: xếp các nhóm kiểu "gạch" vào nhiều cột (nhóm kế tiếp vào cột đang thấp nhất),
    tăng số cột cho tới khi không còn phải kéo; vẫn chưa vừa thì thu nhỏ cả khối (tối đa còn 70%). */
 function fitGroups(cards) {
@@ -373,6 +461,10 @@ function clearDrop() { document.querySelectorAll(".drop-b,.drop-a,.drop-in").for
       return null;
     }
     const card = e.target.closest(".gcard");
+    if (card && card !== DRAG.el && box.classList.contains("tabgrid")) {    // tab nhỏ: thả trước / sau nhóm khác (theo chiều ngang)
+      const r = card.getBoundingClientRect(), after = e.clientX > r.left + r.width / 2;
+      return {el: card, cls: after ? "drop-a" : "drop-b", target: +card.dataset.g, after, tab: true};
+    }
     if (card && card !== DRAG.el) {
       const r = card.getBoundingClientRect();
       const after = LAYOUT !== "grid" ? e.clientY > r.top + r.height / 2 : (e.clientX > r.left + r.width / 2 || e.clientY > r.top + r.height * .75);
@@ -393,9 +485,30 @@ function clearDrop() { document.querySelectorAll(".drop-b,.drop-a,.drop-in").for
     e.preventDefault();
     try {
       if (d.t === "app") await api("drop_app", d.id, s.gid, s.before);
+      else if (s.tab) { const m = tabModel(), ti = m.findIndex(t => t.groups.includes(s.target)); tabPlace(m, d.id, ti, s.target, s.after); await saveTabs(m); }
       else await api("drop_group", d.id, s.target, !!s.after, s.col ?? null);
       await loadGroups(); toast(d.t === "app" ? "Đã chuyển nút" : "Đã đổi chỗ nhóm");
     } catch (x) { toast(String(x), "err"); }
+  });
+})();
+/* kéo nhóm thả lên tab = chuyển nhóm sang tab đó; kéo nút giữ trên tab ~1 giây = mở tab đó để thả vào nhóm bên trong */
+(function initTabDrop() {
+  const bar = $("atabs"); let hov = null, hT = 0;
+  bar.addEventListener("dragover", e => {
+    const t = e.target.closest(".atab[data-i]"); if (!t || !DRAG || !ADMIN) return;
+    e.preventDefault(); clearDrop(); t.classList.add("drop-in");
+    if (DRAG.t === "app" && hov !== t.dataset.i) {
+      hov = t.dataset.i; clearTimeout(hT);
+      hT = setTimeout(() => { if (DRAG && +hov !== ATAB) { setTab(+hov); renderGroups(); } }, 900);
+    }
+  });
+  bar.addEventListener("dragleave", e => { if (!bar.contains(e.relatedTarget)) { clearTimeout(hT); hov = null; clearDrop(); } });
+  bar.addEventListener("drop", async e => {
+    const t = e.target.closest(".atab[data-i]"), d = DRAG; clearTimeout(hT); hov = null; clearDrop();
+    if (!t || !d || d.t !== "group") return;
+    e.preventDefault(); DRAG = null; document.body.classList.remove("dnd-app", "dnd-group");
+    const m = tabModel(), ti = +t.dataset.i; tabPlace(m, d.id, ti, null, false);
+    await saveTabs(m, `Đã chuyển nhóm sang tab "${m[ti].name}"`);
   });
 })();
 function updSel() {
@@ -451,6 +564,16 @@ $("groups").onclick = async e => {
   else if (act === "edit") editApp(a, gid);
   else if (act === "add") editApp(null, gid);
   else if (act === "gedit") { const n = await promptBox("Đổi tên nhóm", "Tên nhóm:", g.name); if (n !== null) { await api("save_group", gid, n); loadGroups(); } }
+  else if (act === "tprev" || act === "tnext") {
+    const m = tabModel(), ti = m.findIndex(t => t.groups.includes(gid)); if (ti < 0) return;
+    const L = m[ti].groups, k = L.indexOf(gid), j = k + (act === "tprev" ? -1 : 1);
+    if (j < 0 || j >= L.length) return;
+    [L[k], L[j]] = [L[j], L[k]]; await saveTabs(m);
+    const el = document.querySelector(`.gcard[data-g="${gid}"]`);
+    if (el) { el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 900); }
+  }
+  else if (act === "gsort") { await api("sort_group", gid); toast("Đã xếp nút theo tên A → Z"); loadGroups(); }
+  else if (act === "tmove") { /* xử lý ở sự kiện change */ }
   else if (["gup", "gdown", "gleft", "gright"].includes(act)) {
     if (!(await api("move_group", gid, act.slice(1)))) return toast("Không di chuyển được về phía đó", "err");
     await loadGroups();

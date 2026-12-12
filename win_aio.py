@@ -3383,7 +3383,32 @@ class Api:
         if not self._full():                 # đăng nhập thường: ẩn nhóm ACTIVE, KHO PHẦN MỀM
             gs = [g for g in gs if (g.get("name") or "").strip().upper() not in LIMITED_HIDE]
         return {"columns": self._s.columns(), "layout": self._s.layout(), "groups": gs,
-                "fit_n": self._s.cfg.get("fit_n") if self._s.layout() == "fit" else None}
+                "fit_n": self._s.cfg.get("fit_n") if self._s.layout() == "fit" else None,
+                "tabs": self._s.cfg.get("app_tabs")}
+
+    def tabs_save(self, tabs):
+        """Bản TEST v6.0: lưu cách chia tab nhỏ của Cài phần mềm WIN (tên, biểu tượng, màu, danh sách id nhóm theo thứ tự)."""
+        self._need_admin()
+        out = []
+        for t in tabs or []:
+            if not isinstance(t, dict):
+                continue
+            out.append({"icon": str(t.get("icon") or "📦")[:4], "name": (str(t.get("name") or "").strip() or "Tab mới")[:40],
+                        "color": str(t.get("color") or "#64748b")[:9], "groups": [int(x) for x in t.get("groups") or [] if str(x).lstrip("-").isdigit()]})
+        self._s.cfg["app_tabs"] = out
+        self._s.save_config(persist=self._s.on_disk)
+        return True
+
+    def sort_group(self, gid):
+        """Xếp các nút trong nhóm theo tên A → Z."""
+        self._need_admin()
+        st = self._s
+        with st.lock:
+            ids = [r[0] for r in st.db.execute("SELECT id FROM apps WHERE group_id=? ORDER BY name COLLATE NOCASE", (int(gid),))]
+            for k, x in enumerate(ids):
+                st.db.execute("UPDATE apps SET ord=? WHERE id=?", (k, x))
+            st.commit()
+        return True
 
     def set_layout(self, mode):
         self._need_admin()
@@ -3583,7 +3608,9 @@ class Api:
                 c = min(range(n), key=lambda i: (h[i], i))
                 o = st.db.execute("SELECT COALESCE(MAX(ord),-1)+1 FROM groups WHERE col=?", (c,)).fetchone()[0]
                 gp = st.db.execute("SELECT COALESCE(MAX(gpos),-1)+1 FROM groups").fetchone()[0]
-                st.db.execute("INSERT INTO groups(name, ord, col, gpos) VALUES(?,?,?,?)", (name, o, c, gp))
+                new_id = st.db.execute("INSERT INTO groups(name, ord, col, gpos) VALUES(?,?,?,?)", (name, o, c, gp)).lastrowid
+                st.commit()
+                return new_id
             st.commit()
         return True
 
