@@ -86,9 +86,9 @@ function popMenu(anchor, items) {
 /* ===================================================================== WIN AIO */
 const PAGES = {
   system: ["Thông tin & khởi động", "Thông tin máy, khởi động đặc biệt (BIOS, Safe Mode...) và mở nhanh công cụ Windows"],
-  manage: ["Thiết lập Windows", "Tiện ích, sửa lỗi, thiết lập máy, driver, bảo mật · gỡ và cập nhật phần mềm"],
+  manage: ["Thiết lập Windows", "Tiện ích, sửa lỗi, dọn rác, thiết lập máy, driver, bảo mật · gỡ và cập nhật phần mềm · sao lưu dữ liệu"],
   clean: ["Dọn dẹp", "Dọn rác, phân tích ổ đĩa, cache CapCut, virus macro Excel, xóa metadata ảnh"],
-  backup: ["Sao lưu", "Thư mục người dùng · Zalo · Zalo nhiều tài khoản · Trình duyệt · Chuyển phần mềm sang Win mới · Sao lưu / khôi phục driver"],
+  backup: ["Sao lưu", "Thư mục người dùng · Zalo · Zalo nhiều tài khoản · Trình duyệt · Chuyển phần mềm sang Win mới"],
   apps: ["Cài phần mềm WIN", "Bấm 1 nút để cài ngay, hoặc chọn nhiều mục rồi bấm ▶ Cài mục đã chọn"],
   power: ["Nguồn & Ổ USB", "Tắt máy khẩn cấp · Khóa máy · Hẹn giờ tắt · Tháo ổ USB an toàn"],
   testmac: ["Test máy MAC", "SoiMac - kiểm tra Mac cũ trước khi mua: chép ra USB, mở bằng Safari ngay trên máy Mac"],
@@ -111,6 +111,8 @@ let lastFull, INIT = {}, G = [], NCOL = 4, LAYOUT = "grid", page = "system", ADM
 
 function showPage(p) {
   if (p === "tools" || p === "fix") { MT = p; p = "manage"; }     // v4.7: 2 trang cũ nằm trong Thiết lập Windows
+  if (p === "clean") { MT = "fix"; p = "manage"; }               // bản TEST v6.1: Dọn dẹp gộp vào Sửa lỗi & thiết lập
+  if (p === "backup") { MT = "backup"; p = "manage"; }           // bản TEST v6.1: Sao lưu là 1 tab nhỏ trong Thiết lập Windows
   page = p;
   const locked = p === "settings" && !ADMIN;
   document.querySelectorAll(".page").forEach(x => x.classList.toggle("on", x.id === (locked ? "pg-locked" : "pg-" + p)));
@@ -124,8 +126,6 @@ function showPage(p) {
   if (p === "apps" && LAYOUT === "fit" && G.length) renderGroups();
   if (p === "test") { loadBattery(); loadDisk(); renderSum(); }
   if (p === "manage") mgrShow();
-  if (p === "clean") cleanShow();
-  if (p === "backup") backShow();
   if (p === "iso") isoShow();
   if (p === "mac") macShow();
   if (p === "macsoft") macSoftShow();

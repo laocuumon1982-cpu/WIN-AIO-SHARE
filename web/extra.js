@@ -53,6 +53,19 @@ function fixShow() {
   $("ftFile").onclick = async () => { const p = await api("pick_file_abs"); if (p) jobBox("font_install", "Cài font", [p]); };
   $("ftDir").onclick = async () => { const p = await api("pick_folder_abs"); if (p) jobBox("font_install", "Cài font từ thư mục", [p]); };
   setupLoad();
+  fixAddClean();
+}
+/* bản TEST v6.1: các mục của trang Dọn dẹp cũ nằm trong "Sửa lỗi & thiết lập" (xếp theo cặp: sửa lỗi · dọn dẹp · ổ đĩa · máy mới) */
+function fixAddClean() {
+  cleanShow();                                              // vẽ vào khung ẩn rồi chuyển từng ô sang lưới Sửa lỗi
+  const grid = $("fixwrap").querySelector(".fixgrid"), src = $("cleanwrap");
+  const pick = id => { const e = src.querySelector("#" + id); return e && e.closest(".tcard"); };
+  const fixCard = t => [...grid.children].find(c => (c.querySelector(".sh b") || {}).textContent === t);
+  const order = [fixCard("SỬA LỖI WINDOWS 1 CHẠM"), fixCard("DỌN WIN 11 CHO GỌN"), pick("clScan"), pick("ccBody"),
+    pick("fsGo"), pick("xlScan"), fixCard("THIẾT LẬP MÁY MỚI"), fixCard("BỘ FONT TIẾNG VIỆT"), pick("mdGo")].filter(Boolean);
+  order.forEach(c => grid.appendChild(c));                  // ô "Gỡ bỏ" (chỉ là lối tắt) bỏ đi
+  if (!grid.dataset.of) { grid.dataset.of = 1;
+    grid.addEventListener("click", e => { const b = e.target.closest("[data-of]"); if (b) api("open_folder", b.dataset.of); }); }
 }
 async function setupLoad() {
   const B = $("suBody"); if (!B) return;
@@ -155,22 +168,7 @@ function addAppMove() {
     const x = await runJob("apps_import", `Cài lại ${r.length} phần mềm`, [p, r]); if (x.ok) doneBox("Cài lại phần mềm", x.result);
   };
 }
-/* =============================================================== SAO LƯU / KHÔI PHỤC DRIVER (trong tab Sao lưu) - bản TEST v6.1 */
-function addDrvBackup() {
-  const grid = $("backwrap").querySelector(".cgrid"); if (!grid || $("dbBody")) return;
-  grid.insertAdjacentHTML("beforeend", card("🧩", "#0d9488", "SAO LƯU / KHÔI PHỤC DRIVER", "Lưu toàn bộ driver đang chạy tốt (card mạng, Wi-Fi, âm thanh, chipset...) · cài lại Win xong khôi phục, không cần tìm driver", `<div id="dbBody">
-    <div class="row-acts"><span class="logl grow" style="margin:0">Máy cũ: lưu driver vào ô "Nơi lưu" ở trên (nên là USB / ổ D). Tạo thư mục Driver_TênMáy_NgàyGiờ.</span><button class="btn red shine" id="dbGo">💾 Sao lưu driver</button></div>
-    <div class="row-acts"><span class="logl grow" style="margin:0">Win mới: chọn thư mục Driver_... đã lưu, tool cài lại hết (quyền Admin).</span><button class="btn green" id="dbRes">♻ Khôi phục driver...</button></div>
-    <div class="logl">Dùng pnputil có sẵn trong Windows, chỉ lưu driver bên thứ 3 (driver Windows tự có không cần lưu). Nên khôi phục trên cùng dòng máy.</div></div>`, true));
-  $("dbGo").onclick = async () => { if (!destVal()) return toast("Chọn nơi lưu trước", "err");
-    const r = await runJob("drv_backup", "Sao lưu driver", [destVal()]); if (r.ok) okDone(r.result); };
-  $("dbRes").onclick = async () => {
-    const p = await pickOrAsk("Thư mục driver đã sao lưu (Driver_...)"); if (!p) return;
-    if (!(await confirmBox("Khôi phục driver", `Cài lại tất cả driver trong\n${p}\nvào máy này?\nMàn hình có thể chớp tắt vài lần trong lúc cài.`, "♻ Khôi phục", false))) return;
-    const r = await runJob("drv_restore", "Khôi phục driver", [p]); if (r.ok) okDone(r.result);
-  };
-}
-{ const _bs = backShow; backShow = async function () { await _bs(); addAppMove(); addDrvBackup(); }; }
+{ const _bs = backShow; backShow = async function () { await _bs(); addAppMove(); }; }
 
 /* =============================================================== USB BOOT VENTOY (trong Kho ISO) */
 function addVentoy() {
