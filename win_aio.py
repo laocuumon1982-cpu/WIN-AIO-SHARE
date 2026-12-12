@@ -567,10 +567,10 @@ TOOLS = [
 QUICK = [
     ("💻 Thông tin máy", "ms-settings:about"), ("🧰 Device Manager", "devmgmt.msc"), ("💽 Disk Management", "diskmgmt.msc"),
     ("🎛 Control Panel", "control"), ("📈 Task Manager", "taskmgr"), ("🧩 Services", "services.msc"),
-    ("🗝 Registry", "regedit"), ("🛡 Group Policy", "gpedit.msc"), ("📟 CMD Admin", "cmd.exe"),
-    ("🔷 PowerShell Admin", "powershell.exe"), ("🌐 Kết nối mạng", "ncpa.cpl"), ("🔊 Âm thanh", "mmsys.cpl"),
+    ("🗝 Registry", "regedit"), ("🛡 Group Policy", "gpedit.msc"), ("🌐 Kết nối mạng", "ncpa.cpl"), ("🔊 Âm thanh", "mmsys.cpl"),
     ("🧪 DxDiag", "dxdiag"), ("⚙ System Properties", "sysdm.cpl"), ("📦 Programs & Features", "appwiz.cpl"),
     ("🗓 Event Viewer", "eventvwr.msc"),
+    ("📟 CMD Admin", "cmd.exe"), ("🔷 PowerShell Admin", "powershell.exe"),     # bản TEST v6.1: 2 nút lệnh Admin ở hàng cuối
 ]
 
 
