@@ -146,6 +146,9 @@ document.addEventListener("DOMContentLoaded", function addPresetBtn() {
   const go = document.getElementById("bGo"); if (!go) return;
   const b = document.createElement("button"); b.className = "btn"; b.id = "bPreset"; b.innerHTML = "📋 Hồ sơ cài đặt";
   b.title = "Cài cả bộ phần mềm + tinh chỉnh Windows cho Máy văn phòng / Máy kế toán / Máy game..."; b.onclick = presetBox;
+  const u = document.createElement("button"); u.className = "btn"; u.id = "bChkUpd"; u.innerHTML = "🔄 Kiểm tra update";
+  u.title = "So phần mềm đã có trên máy với bản mới nhất trên kho (winget, GitHub, trang tải) - có bản mới thì hiện nhãn UPDATE đỏ";
+  u.onclick = () => checkUpdates(); go.parentElement.insertBefore(u, go);
   go.parentElement.insertBefore(b, go);
 });
 

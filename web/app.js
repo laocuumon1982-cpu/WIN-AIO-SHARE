@@ -106,6 +106,21 @@ const GPU_OPT = /capcap|pyvideotrans|cit-voice-studio|cit voice/i;
 const gpuTag = a => { const s = (a.name || "") + " " + (a.src || "");
   return GPU_APP.test(s) ? '<span class="gpu" title="Cần card đồ họa rời (GPU, nên NVIDIA) để chạy tốt">GPU</span>'
     : GPU_OPT.test(s) ? '<span class="gpu" title="Chạy được bằng CPU - có card NVIDIA thì nhanh hơn nhiều">GPU</span>' : ""; };
+/* bản TEST v6.1: nhãn Đã có trên máy / Update (bấm 🔄 Kiểm tra update) */
+let INST = {}, UPD = {}, instT = 0;
+const instTag = a => INST[a.id] !== undefined ? `<span class="inst" title="Đã có trên máy${INST[a.id] ? " · bản " + esc(INST[a.id]) : ""}">ĐÃ CÓ</span>` : "";
+const updTag = a => UPD[a.id] ? `<span class="upd" title="Có bản mới: ${esc(UPD[a.id].ver || "?")} → ${esc(UPD[a.id].new)} · bấm nút để cài bản mới">UPDATE</span>` : "";
+async function loadInstalled() {
+  try { const r = await api("apps_installed"); INST = {}; Object.entries(r || {}).forEach(([k, v]) => { INST[+k] = v; }); renderGroups(); } catch (e) { /* bỏ qua */ }
+}
+async function checkUpdates() {
+  const r = await runJob("apps_check_update", "Kiểm tra phần mềm có bản mới", []);
+  if (!r.ok) return;
+  INST = {}; UPD = {};
+  Object.entries(r.result.installed || {}).forEach(([k, v]) => { INST[+k] = v; });
+  Object.entries(r.result.update || {}).forEach(([k, v]) => { UPD[+k] = v; });
+  renderGroups(); toast(r.result.text);
+}
 const KIND = {embed: "NHÚNG SẴN", web: "WEB", winget: "WINGET", file: "FILE", cmd: "LỆNH", office: "OFFICE", open: "LINK", github: "GITHUB", none: "CHƯA CÓ NGUỒN"};
 let lastFull, INIT = {}, G = [], NCOL = 4, LAYOUT = "grid", page = "system", ADMIN = false, picked = new Set(), logSeq = 0, ST = {}, HIST = [];
 
@@ -180,7 +195,8 @@ $("lkOpen").onclick = openSettings;
 
 /* ---------------------------------------------------------------- Cài phần mềm */
 let FIT_N = 0;
-async function loadGroups() { const r = await api("groups"); G = r.groups; NCOL = r.columns; LAYOUT = r.layout || "grid"; FIT_N = r.fit_n || 0; TABS = r.tabs || null; renderGroups(); }
+async function loadGroups() { const r = await api("groups"); G = r.groups; NCOL = r.columns; LAYOUT = r.layout || "grid"; FIT_N = r.fit_n || 0; TABS = r.tabs || null; renderGroups();
+  if (!instT) { instT = 1; loadInstalled(); } }
 function allApps() { return G.flatMap(g => g.apps); }
 function renderGroups() {
   const q = norm($("q").value.trim());
@@ -193,7 +209,7 @@ function renderGroups() {
       return `<div class="arow${hit ? "" : " hide"}" data-a="${a.id}"${ADMIN ? ' draggable="true"' : ""}>
         <span class="chk${picked.has(a.id) ? " on" : ""}" data-act="pick"></span>
         <button class="btn abtn" data-act="run" title="${esc(a.name + "\n" + (a.note ? a.note + "\n" : "") + (a.src || "Chưa có nguồn") + wver + (wbad ? "\n⚠ ID winget này không còn trong kho - Admin bấm ✎ để sửa" : ""))}">
-          <span class="ai">${esc(a.icon || "▫")}</span><span class="an">${esc(a.name)}</span>${l}${gpuTag(a)}<span class="tag ${wbad ? "bad" : a.kind}">${wbad ? "ID LỖI" : /^codeberg:/i.test(a.src || "") ? "CODEBERG" : /^page:/i.test(a.src || "") ? "MỚI NHẤT" : KIND[a.kind]}</span></button>
+          <span class="ai">${esc(a.icon || "▫")}</span><span class="an">${esc(a.name)}</span>${l}<span class="cols"><span class="c-inst">${instTag(a)}</span><span class="c-upd">${updTag(a)}</span><span class="c-gpu">${gpuTag(a)}</span><span class="c-src"><span class="tag ${wbad ? "bad" : a.kind}">${wbad ? "ID LỖI" : /^codeberg:/i.test(a.src || "") ? "CODEBERG" : /^page:/i.test(a.src || "") ? "MỚI NHẤT" : KIND[a.kind]}</span></span></span></button>
         <span class="mv adm"><button class="ed xs" data-act="aup" title="Đưa nút lên">▲</button><button class="ed xs" data-act="adown" title="Đưa nút xuống">▼</button></span>
         <button class="ed adm" data-act="edit" title="Sửa tên / nguồn">✎</button></div>`;
     }).join("");
@@ -298,6 +314,11 @@ function renderTabs(cards, q) {
   const show = q ? view.flatMap(v => v.cards).filter(c => c.w) : (view.find(v => v.i === ATAB)?.cards || []);
   el.classList.remove("lgrid", "fitgrid", "notag"); el.classList.add("tabgrid"); el.style.zoom = "";
   el.innerHTML = show.map(c => c.html).join("") || `<div class="logl">${q ? "Không có phần mềm nào khớp." : ADMIN ? "Tab này chưa có nhóm - bấm ＋ Thêm nhóm vào tab này." : "Tab trống."}</div>`;
+  if (!ADMIN) el.querySelectorAll(".gcard").forEach(card => {           // dòng tiêu đề 4 cột (thẳng hàng với nhãn trên nút)
+    const first = card.querySelector(".arow"); if (!first) return;
+    first.insertAdjacentHTML("beforebegin", `<div class="arow colhd"><span class="chk"></span><div class="abtn hd"><span class="ai"></span><span class="an"></span>
+      <span class="cols"><span class="c-inst">Đã có trên máy</span><span class="c-upd">Update</span><span class="c-gpu">GPU</span><span class="c-src">Nguồn tải</span></span></div></div>`);
+  });
   const nc = tabCols();
   if (ADMIN) el.querySelectorAll(".gcard").forEach(card => {           // nút di chuyển nhóm kiểu tab
     const gid = +card.dataset.g, ti = TMODEL.findIndex(t => t.groups.includes(gid)), k = ti >= 0 ? TMODEL[ti].groups.indexOf(gid) : -1;
@@ -1215,7 +1236,7 @@ async function tick() {
     $("status").textContent = run ? `Đang cài: ${cur ? cur.name : ""}` : (ST.busy_tool ? "Đang chạy: " + ST.busy_tool : "Sẵn sàng.");
     $("fb").style.width = run && bn ? Math.round((bi / bn) * 100) + "%" : "0";
     const rs = JSON.stringify(ST.results);
-    if (rs !== lastRes) { lastRes = rs; renderGroups(); }
+    if (rs !== lastRes) { lastRes = rs; renderGroups(); clearTimeout(instT); instT = setTimeout(loadInstalled, 1500); }   // cài xong -> cập nhật nhãn Đã có
     if (ST.sysinfo !== infoShown) { infoShown = ST.sysinfo; renderInfo(); }
     if (ST.full !== lastFull) { if (lastFull !== undefined) loadGroups(); lastFull = ST.full; }   // v5.8: mở đầy đủ -> hiện nhóm bị ẩn
     tiles();

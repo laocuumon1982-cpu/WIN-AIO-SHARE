@@ -3398,6 +3398,120 @@ class Api:
                 "fit_n": self._s.cfg.get("fit_n") if self._s.layout() == "fit" else None,
                 "tabs": self._s.cfg.get("app_tabs")}
 
+    # ---- bản TEST v6.1: nhãn "Đã có trên máy" / "Update" trong Cài phần mềm WIN
+    _INST_SKIP = {"pc", "app", "desktop", "setup", "lts", "for", "the", "windows", "win", "tool", "test", "thay", "ms"}
+
+    @staticmethod
+    def _vtuple(v):
+        return tuple(int(x) for x in re.findall(r"\d+", v or "")[:4])
+
+    def _reg_programs(self):
+        try:
+            return [p for p in mgr.programs_list() if p.get("name")]
+        except Exception:                   # noqa: BLE001
+            return []
+
+    def _app_installed(self, a, progs, files):
+        """(đã có?, phiên bản) theo: file portable đã tải trong thư mục tải về / phần mềm đã cài trong Windows."""
+        kind, src = src_kind(a["src"]), (a["src"] or "").strip()
+        if kind in ("cmd", "open", "none", "embed"):
+            return None
+        if kind == "office":
+            for p in progs:
+                if re.match(r"Microsoft (Office|365)", p["name"], re.I):
+                    return p.get("ver") or ""
+            return None
+        if kind == "github" and "|" in src:          # bản portable tool đã tải: tên file / thư mục khớp mẫu + tên repo
+            head, pat = src.split("|", 1)
+            repo = re.sub(r"[^a-z0-9]", "", head.split(":", 1)[1].split("@")[0].rsplit("/", 1)[-1].lower()) if not head.lower().startswith("page:") else ""
+            try:
+                pp = pat.strip().rsplit("/", 1)[-1] if head.lower().startswith("page:") else pat.strip()   # trang tải: chỉ lấy phần tên file
+                name_rx = re.compile(pp, re.I) if pp else None
+            except re.error:
+                name_rx = None
+            for f in files:
+                stem = re.sub(r"\.(zip|7z|rar|exe|msi)$", "", f, flags=re.I)
+                if repo and repo not in re.sub(r"[^a-z0-9]", "", f.lower()):
+                    continue
+                if name_rx and any(name_rx.search(x) for x in (f, stem + ".zip", stem + ".exe")):
+                    m = re.search(r"(\d+(?:\.\d+)+)", f)
+                    return m.group(1) if m else ""
+        base = re.sub(r"\(.*?\)", " ", a["name"]).lower()
+        toks = [t for t in re.findall(r"[a-z0-9]+", base.replace("+", " ")) if t not in self._INST_SKIP]
+        if not toks:
+            return None
+        for p in progs:
+            ptoks = set(re.findall(r"[a-z0-9]+", p["name"].lower().replace("+", " ")))
+            if all(t in ptoks for t in toks):
+                return p.get("ver") or ""
+        return None
+
+    def apps_installed(self):
+        """{id nút: phiên bản đang có} cho các nút đã có trên máy (nhanh, không cần mạng)."""
+        if FAKE:
+            out = {}
+            for g in self.groups()["groups"]:
+                for a in g["apps"]:
+                    if a["name"] in ("Google Chrome", "Zalo PC", "7-Zip", "UltraViewer", "VLC Media Player", "Foxit PDF Reader", "WordCraft",
+                                     "Transub-Player", "UniKey", "Notepad++", "CapCap", "PotPlayer"):
+                        out[str(a["id"])] = "1.0"
+            return out
+        progs = self._reg_programs()
+        try:
+            dd = self._e.dl_dir()
+            files = [p.name for p in dd.iterdir()] if dd.exists() else []
+        except Exception:                   # noqa: BLE001
+            files = []
+        out = {}
+        for g in self.groups()["groups"]:
+            for a in g["apps"]:
+                v = self._app_installed(a, progs, files)
+                if v is not None:
+                    out[str(a["id"])] = v
+        return out
+
+    def _apps_check_update(self, j):
+        """So phần mềm đã có trên máy với bản mới nhất: winget (winget upgrade) + GitHub / trang tải (bản phát hành mới nhất)."""
+        j["pct"], j["text"] = -1, "Đang xem phần mềm nào đã có trên máy..."
+        inst = self.apps_installed()
+        apps = [a for g in self.groups()["groups"] for a in g["apps"]]
+        upd = {}
+        if FAKE:
+            time.sleep(1.2)
+            for a in apps:
+                if a["name"] in ("Google Chrome", "Zalo PC", "Transub-Player", "CapCap"):
+                    upd[str(a["id"])] = {"ver": "1.0", "new": "2.0"}
+            return {"installed": inst, "update": upd, "text": f"Có {len(upd)} phần mềm có bản mới (chạy thử)."}
+        # 1) winget
+        j["text"] = "Đang hỏi winget phần mềm nào có bản mới (10 - 40 giây)..."
+        try:
+            wu = {r["id"].lower(): r for r in mgr.wg_upgrades(j)}
+        except Exception as e:              # noqa: BLE001
+            wu = {}
+            self._e.log("Kiểm tra update winget lỗi: " + str(e), "err")
+        for a in apps:
+            if src_kind(a["src"]) == "winget":
+                r = wu.get(a["src"].split(":", 1)[1].strip().lower())
+                if r:
+                    upd[str(a["id"])] = {"ver": r["ver"], "new": r["new"]}
+                    inst.setdefault(str(a["id"]), r["ver"])
+        # 2) GitHub / Codeberg / trang tải: chỉ các nút đã có trên máy
+        gh = [a for a in apps if src_kind(a["src"]) == "github" and str(a["id"]) in inst]
+        for i, a in enumerate(gh):
+            j["pct"], j["text"] = int(i * 100 / max(1, len(gh))), f"Đang xem bản mới nhất của {a['name']}..."
+            have = inst.get(str(a["id"]), "")
+            if not self._vtuple(have):
+                continue
+            try:
+                url, tag = resolve_github(a["src"])
+            except Exception:               # noqa: BLE001
+                continue
+            m = re.search(r"(\d+(?:\.\d+)+)", url.rsplit("/", 1)[-1]) or re.search(r"(\d+(?:\.\d+)+)", tag or "")
+            new = m.group(1) if m else ""
+            if new and self._vtuple(new) > self._vtuple(have):
+                upd[str(a["id"])] = {"ver": have, "new": new}
+        return {"installed": inst, "update": upd, "text": f"Đã kiểm tra {len(inst)} phần mềm đã có trên máy - {len(upd)} phần mềm có bản mới."}
+
     def tabs_save(self, tabs):
         """Bản TEST v6.0: lưu cách chia tab nhỏ của Cài phần mềm WIN (tên, biểu tượng, màu, danh sách id nhóm theo thứ tự)."""
         self._need_admin()
@@ -4126,7 +4240,7 @@ class Api:
     M_JOB = {"uninstall_run", "appx_remove", "clean_scan", "clean_run", "folder_sizes", "capcut_clean", "metadata_strip", "backup_user",
              "restore_user", "zalo_backup", "zalo_restore", "browser_backup", "browser_restore", "sha256_file", "iso_download", "wg_upgrades", "wg_upgrade",
              "fix_sfc", "fix_dism", "fix_wu", "fix_store", "fix_printer", "fix_all", "win11_tidy", "font_install", "apps_export",
-             "apps_import", "drv_wu_scan", "drv_wu_install", "bench_disk", "bench_cpu", "ventoy_install", "ventoy_copy", "preset_run",
+             "apps_import", "apps_check_update", "drv_wu_scan", "drv_wu_install", "bench_disk", "bench_cpu", "ventoy_install", "ventoy_copy", "preset_run",
              "mac_list", "mac_download", "ios_download", "irst_get", "wifi_get", "w11b_run", "embed_install", "rufus_run", "tools3u_run", "itunes_run", "avl_run", "anhdv_run", "macoffice_dl", "macusb_get",
              "lic_key", "lic_cid", "crack_clear", "win_clear_key", "to_volume", "off_remove", "off_tune"}
 
@@ -4148,6 +4262,8 @@ class Api:
             raise ValueError("Không có chức năng " + name)
         if name == "preset_run":
             return mgr.job_start(label, self._e.preset_run, *args)
+        if name == "apps_check_update":
+            return mgr.job_start(label, self._apps_check_update, *args)
         return mgr.job_start(label, getattr(self._mod(name), name), *args)
 
     def open_folder(self, p):

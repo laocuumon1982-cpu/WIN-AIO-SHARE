@@ -1515,3 +1515,25 @@ body.dark .side .nav[class*="ss"]:not(.on){background:color-mix(in srgb,var(--s)
 .side .sidelogo{flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center;padding:6px 0;overflow:hidden}
 .side .sidelogo img{max-width:88%;max-height:100%;object-fit:contain;filter:drop-shadow(0 6px 10px rgba(234,88,12,.25));user-select:none}
 .side.mini .sidelogo{display:none}
+
+/* bản TEST v6.1: 4 cột nhãn thẳng hàng trên nút phần mềm: Đã có trên máy · Update · GPU · Nguồn tải */
+.abtn .cols{display:flex;align-items:center;gap:6px;margin-left:auto;flex:none}
+.abtn .cols > span{display:flex;justify-content:center;align-items:center;flex:none}
+.abtn .c-inst{width:92px}.abtn .c-upd{width:58px}.abtn .c-gpu{width:38px}.abtn .c-src{width:86px}
+.abtn .c-src .tag{margin:0}
+.abtn .inst,.abtn .upd{font-size:9.5px;font-weight:900;letter-spacing:.3px;border-radius:5px;padding:1px 6px;white-space:nowrap}
+.abtn .inst{color:#047857;background:#ecfdf5;border:1px solid #34d399}
+.abtn .upd{color:#fff;background:#dc2626;border:1px solid #b91c1c;box-shadow:0 0 0 2px rgba(220,38,38,.15);animation:updpulse 1.6s ease-in-out infinite}
+@keyframes updpulse{50%{box-shadow:0 0 0 4px rgba(220,38,38,.05)}}
+.abtn .c-gpu .gpu{margin:0}
+.tabgrid .gcard .abtn .inst,.tabgrid .gcard .abtn .upd{font-size:10.5px!important;padding:2px 7px!important}
+.arow.colhd{margin-bottom:2px!important}
+.arow.colhd .chk{visibility:hidden}
+.abtn.hd{height:auto!important;min-height:0!important;padding-top:0!important;padding-bottom:0!important;background:none!important;border-color:transparent!important;box-shadow:none!important;pointer-events:none;cursor:default}
+.abtn.hd .cols > span{font-size:10px;font-weight:800;color:#94a3b8;text-transform:uppercase;letter-spacing:.2px;text-align:center;line-height:1.1}
+body.admin .abtn .cols{display:none}
+.side .sidelogo img{border-radius:18px;filter:none;box-shadow:0 8px 18px -8px rgba(15,23,42,.6),0 0 0 2px rgba(255,255,255,.7);aspect-ratio:1}
+.abtn .cols{gap:3px}
+.abtn .c-inst{width:60px}.abtn .c-upd{width:58px}.abtn .c-gpu{width:36px}.abtn .c-src{width:76px}
+.abtn.hd .cols > span{font-size:9.5px;white-space:normal}
+.arow.colhd{margin-bottom:0!important;margin-top:-4px}
