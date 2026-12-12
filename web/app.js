@@ -434,6 +434,11 @@ const fitSys = () => fitBox($("sysbox"), .72, 1.4);
 function fitSide() {
   const sd = $("side"); sd.classList.remove("tight", "tight2", "tight3", "tight4", "tight5", "tight6");
   for (const c of ["tight", "tight2", "tight3", "tight4", "tight5", "tight6"]) if (sd.scrollHeight > sd.clientHeight + 1) sd.classList.add(c);
+  // bản TEST v6.1: chừa chỗ cho logo robot (thu gọn menu thêm 1-2 nấc nếu logo quá nhỏ); vẫn nhỏ quá thì ẩn logo
+  const lg = sd.querySelector(".sidelogo");
+  if (lg) { lg.style.display = "";
+    for (const c of ["tight", "tight2", "tight3"]) if (lg.clientHeight < 120 && !sd.classList.contains(c)) sd.classList.add(c);
+    if (lg.clientHeight < 70) lg.style.display = "none"; }
 }
 let fitST;
 window.addEventListener("resize", () => { clearTimeout(fitST); fitST = setTimeout(() => { fitSide(); if (page === "system") fitSys(); }, 160); });

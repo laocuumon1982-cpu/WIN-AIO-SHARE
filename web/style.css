@@ -1509,3 +1509,9 @@ body.dark #mtabs > div:not(.on){background:color-mix(in srgb,var(--g) 14%,#0f172
 body.dark .side .nav[class*="ss"]:not(.on){background:color-mix(in srgb,var(--s) 10%,#0f172a);border-color:color-mix(in srgb,var(--s) 30%,#1e293b)}
 .side.tight .nav[class*="ss"]{margin:2px 2px}
 .side.tight3 .nav[class*="ss"]{margin:1px 2px}
+
+/* bản TEST v6.1: bỏ ô "Sẵn sàng" ở thanh bên (đã có nút Cài mục đã chọn), thay bằng logo robot - tự co theo chỗ trống */
+#alert[hidden]{display:none!important}
+.side .sidelogo{flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center;padding:6px 0;overflow:hidden}
+.side .sidelogo img{max-width:88%;max-height:100%;object-fit:contain;filter:drop-shadow(0 6px 10px rgba(234,88,12,.25));user-select:none}
+.side.mini .sidelogo{display:none}
