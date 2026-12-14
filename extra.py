@@ -3,6 +3,7 @@ sửa lỗi Windows 1 chạm, dọn Win 11, font tiếng Việt, chuyển phần
 thiết lập máy mới, nhiệt độ CPU, test hiệu năng (ổ cứng + CPU), USB boot Ventoy.
 Dùng chung H / job / data_dir của mgr.py."""
 import ctypes
+import hashlib
 import json
 import os
 import re
@@ -1302,6 +1303,60 @@ def avl_run(j):
         return {"text": f"Đã tải AVL Win Master {ver} - mở thư mục, chạy file .exe bằng quyền Admin."}
     ctypes.windll.shell32.ShellExecuteW(None, "runas", str(exe), None, str(exe.parent), 1)
     return {"text": f"Đã mở AVL Win Master {ver} ({_avl_arch()}, quyền Admin) - lưu trong Data\\Tools\\AVLWinMaster.", "ver": ver}
+
+
+# ================================================================ WINPE AVL 26H2 (Kho bộ cài WIN) - bản TEST v6.3
+# Trang web.avlwinpe.workers.dev: danh sách bản lấy từ /api/stats (tên file, sha256, dung lượng),
+# /api/download/<slug> trả file ISO. Tải bản 26H2 (x64) mới nhất vào Data\ISO, kiểm tra sha256.
+WINPEAVL_WEB = "https://web.avlwinpe.workers.dev"
+
+
+def winpeavl_latest(slug="26h2"):
+    import requests
+    r = requests.get(WINPEAVL_WEB + "/api/stats", timeout=20, headers={"Accept": "application/json", "User-Agent": _INTEL_UA["User-Agent"]})
+    r.raise_for_status()
+    rel = [x for x in (r.json().get("releases") or []) if (x.get("slug") or "").lower() == slug]
+    if not rel:
+        raise RuntimeError("Trang WinPE AVL chưa có bản " + slug.upper())
+    x = rel[0]
+    return x.get("version", ""), x["filename"], WINPEAVL_WEB + x.get("download_path", "/api/download/" + slug), \
+        (x.get("sha256") or "").lower(), int(x.get("size_bytes") or 0)
+
+
+def winpeavl_run(j):
+    """Tải WinPE AVL 26H2 (x64) bản mới nhất vào Data\\ISO (kiểm tra sha256), xong mở thư mục chứa ISO."""
+    j["pct"], j["text"] = -1, "Đang hỏi bản WinPE AVL 26H2 mới nhất..."
+    if fake():
+        time.sleep(0.8)
+        return {"text": "Đã tải WinPE AVL 26H2 v1.0.0.2 vào Data\\ISO (chạy thử).", "ver": "1.0.0.2"}
+    ver, name, url, sha, size = winpeavl_latest("26h2")
+    d = Path(H["data"]) / "ISO"
+    d.mkdir(parents=True, exist_ok=True)
+    iso = d / name
+
+    def ok(p):
+        if not p.exists() or (size and p.stat().st_size != size):
+            return False
+        if not sha:
+            return True
+        j["pct"], j["text"] = -1, "Đang kiểm tra sha256 của file ISO..."
+        h = hashlib.sha256()
+        with open(p, "rb") as f:
+            for b in iter(lambda: f.read(4 << 20), b""):
+                h.update(b)
+        return h.hexdigest() == sha
+
+    if not ok(iso):
+        import apple
+        apple.dl_files(j, [{"name": name, "url": url, "size": size}], d, f"WinPE AVL 26H2 v{ver}")
+        if not ok(iso):
+            iso.unlink(missing_ok=True)
+            raise RuntimeError("File ISO tải về bị lỗi (sai mã sha256) - bấm tải lại.")
+        for old in d.glob("AVL_v*_26H2.iso"):      # bỏ bản 26H2 cũ
+            if old.name != name:
+                old.unlink(missing_ok=True)
+    subprocess.Popen(["explorer", "/select,", str(iso)])
+    return {"text": f"Đã có WinPE AVL 26H2 v{ver} ({name}) trong Data\\ISO - bấm 🔌 Tạo USB Ventoy để chép vào USB.", "ver": ver}
 
 
 # ================================================================ ANHDV BOOT TOOL (Kho bộ cài WIN) - v4.6
