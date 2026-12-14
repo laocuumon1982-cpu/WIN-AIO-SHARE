@@ -2208,7 +2208,11 @@ Remove-Item $d -Recurse -Force; 'OK'
             open_ps_window(c)
             return "ok", "đã mở PowerShell"
         if kind == "winget":
-            return self._winget(src.split(":", 1)[1].strip(), args)
+            pkg = src.split(":", 1)[1].strip()
+            r = self._winget(pkg, args)
+            if r[0] == "ok" and wg_source(pkg) == "msstore":     # bản TEST v6.2: app Microsoft Store không để lại file cài
+                self._store_app_after(a.get("name", ""), pkg)
+            return r
         if kind == "cmd":
             stop = self._est_start(30.0, "Đang chạy lệnh")
             code, out = run_hidden(src.split(":", 1)[1].strip(), shell=True, timeout=3600)
@@ -2355,6 +2359,30 @@ Remove-Item $d -Recurse -Force; 'OK'
         hx = code & 0xFFFFFFFF
         why = self.WINGET_ERR.get(hx, "")
         return "err", f"winget mã 0x{hx:08X}" + (f" - {why}" if why else "")
+
+    def _store_app_after(self, name, pkg):
+        """App cài từ Microsoft Store: Windows cài thẳng vào hệ thống (không có file .exe cài trong thư mục tải về).
+        -> tìm app trong Start menu, tạo lối tắt ra Desktop và mở app luôn."""
+        self.log(f"{name}: cài từ Microsoft Store nên không có file cài trong thư mục tải về - app đã nằm trong Start menu.", "dim")
+        if FAKE or not IS_WIN:
+            return
+        key = re.sub(r"[^\w .+-]", "", name).strip() or pkg
+        script = (f"$k='{key.replace(chr(39), chr(39) * 2)}'; "
+                  "$a=$null; for ($i=0; $i -lt 10 -and -not $a; $i++) { $a = Get-StartApps | Where-Object { $_.Name -like \"*$k*\" } | Select-Object -First 1; if (-not $a) { Start-Sleep 2 } }; "
+                  "if (-not $a) { 'NOTFOUND'; return }; "
+                  "$d=[Environment]::GetFolderPath('Desktop'); $l=Join-Path $d ($a.Name -replace '[\\\\/:*?\"<>|]','') ; "
+                  "$w=New-Object -ComObject WScript.Shell; $s=$w.CreateShortcut(\"$l.lnk\"); "
+                  "$s.TargetPath=\"$env:WINDIR\\explorer.exe\"; $s.Arguments='shell:AppsFolder\\'+$a.AppID; $s.Save(); "
+                  "Start-Process \"$env:WINDIR\\explorer.exe\" ('shell:AppsFolder\\'+$a.AppID); 'OK|'+$a.Name")
+        try:
+            code, out = ps(script, timeout=60)
+        except Exception as e:              # noqa: BLE001
+            code, out = 1, str(e)
+        out = (out or "").strip()
+        if code == 0 and out.startswith("OK|"):
+            self.log(f"Đã tạo lối tắt {out[3:]} ngoài Desktop và mở app.", "ok")
+        else:
+            self.log(f"Không tìm thấy {name} trong Start menu - gõ tên app vào ô tìm kiếm Start để mở.", "warn")
 
     @staticmethod
     def _gdrive_direct(url):
