@@ -1570,3 +1570,14 @@ body.admin .abtn .cols{display:none}
 .szbox input[type=range]{width:130px;accent-color:#2563eb;cursor:pointer}
 .szbox #szVal{min-width:42px;text-align:right;font-variant-numeric:tabular-nums;color:#1d4ed8;cursor:pointer}
 .szbox .btn.sm{padding:3px 8px;min-width:0}
+
+/* bản TEST v6.3: CÔNG CỤ USB BOOT & CÀI WIN - tất cả ô nằm cùng 1 hàng (màn hình rộng) */
+@media (min-width:1500px){
+  .bt4{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px}
+  .bt4t{padding:11px 10px}
+  .bt4i{width:36px;height:36px;font-size:19px}
+  .bt4h{gap:8px}
+  .bt4h b{font-size:14px}
+  .bt4h small{font-size:11px}
+  .bt4c .bchip{font-size:10.5px}
+}
