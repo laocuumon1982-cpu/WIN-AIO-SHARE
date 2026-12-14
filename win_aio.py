@@ -9,6 +9,7 @@ Giao diện web trong cửa sổ app (pywebview / Edge WebView2), cùng phong c�
 Chạy:  python win_aio.py            -> cửa sổ app (pip install pywebview requests)
        python win_aio.py --serve    -> mở bằng trình duyệt (để thử)
 """
+import platform
 import base64
 import ctypes
 import datetime as dt
@@ -36,7 +37,7 @@ import apple
 import officex
 
 APP_TITLE = "WIN AIO"
-APP_VERSION = "v6.2 (TEST)"     # bản thử nghiệm (không đưa lên GitHub) - số 6.0 lớn hơn bản GitHub nên không bị ép cập nhật
+APP_VERSION = "v6.3 (TEST)"     # bản thử nghiệm (không đưa lên GitHub) - số 6.0 lớn hơn bản GitHub nên không bị ép cập nhật
 REPO = "laocuumon1982-cpu/WIN-AIO-SHARE"                       # nơi phát hành bản mới (nút Cập nhật)
 EXE_NAME = "Win AIO by Duy Anh.exe"
 IS_WIN = os.name == "nt"
@@ -154,6 +155,8 @@ MANGADL = ("📚", "Manga Downloader", "https://www.mediafire.com/file/o47h3doeb
            "N7BF1-7XFK1-35609-1GMAD-EHBE8-FG9V3")
 RUSTDESK = ("🦀", "RustDesk", r"github:rustdesk/rustdesk|^rustdesk-[\d.]+-x86_64\.exe$", "",
             "RustDesk mã nguồn mở - bản x86_64 chạy được luôn, không bắt buộc cài")
+CITPDF_SRC = r"github:Cuongyd196/cit-pdf|Windows-x64-Portable\.exe$"
+CAPCUT_SRC = "winget:ByteDance.CapCut"
 MCHAT = ("💬", "MChat", "winget:9NZ5W8JK40H1", "", "Zalo, Messenger, WhatsApp, Telegram\ntrong một app")
 PS_GROUP = "POWERSHELL"
 PS_BTNS = [("🔷", f"Lệnh PowerShell {i}", "ps:", "", "Bật Admin, bấm ✎ để đổi tên và nhập lệnh PowerShell") for i in range(1, 5)]
@@ -1453,6 +1456,17 @@ class Store:
                     db.execute("INSERT INTO apps(group_id, icon, name, src, args, note, ord) VALUES(?,?,?,?,?,?,?)", (g[0],) + RUSTDESK + (pos,))
                 self.commit(persist=False)
             done.add("t62b")
+            self.cfg["migrated"] = sorted(done)
+            self.save_config(persist=False)
+        if "t63a" not in done:
+            # bản TEST v6.3: điền nguồn cho 2 nút CIT-PDF (bản portable x64 trên GitHub) và CapCut (winget, bản mới nhất)
+            with self.lock:
+                for nm, src, note in (("CIT-PDF", CITPDF_SRC, "Đọc, sửa, gộp, tách PDF - bản portable x64 (Cuongyd196/cit-pdf)"),
+                                      ("CAPCUT", CAPCUT_SRC, "CapCut PC - trình dựng video của ByteDance")):
+                    self.db.execute("UPDATE apps SET src=?, note=CASE WHEN TRIM(COALESCE(note,''))='' THEN ? ELSE note END "
+                                    "WHERE UPPER(TRIM(name))=? AND TRIM(COALESCE(src,''))=''", (src, note, nm))
+                self.commit(persist=False)
+            done.add("t63a")
             self.cfg["migrated"] = sorted(done)
             self.save_config(persist=False)
         if "layout510" not in done:
@@ -3510,8 +3524,21 @@ class Api:
             raise PermissionError("Cần mở khóa Admin")
 
     # ---- đọc
+    @staticmethod
+    def _machine():
+        return (os.environ.get("COMPUTERNAME") or platform.node() or "may").upper()
+
+    def ui_scale_save(self, v):
+        """Bản TEST v6.3: lưu tỷ lệ cỡ nút (tab Cài phần mềm WIN) riêng cho từng máy (theo tên máy)."""
+        v = max(50, min(200, int(v)))
+        sc = self._s.cfg.setdefault("ui_scale", {})
+        sc[self._machine()] = v
+        self._s.save_config()
+        return {"ok": True, "machine": self._machine(), "value": v}
+
     def init(self):
-        return {"title": APP_TITLE, "version": APP_VERSION, "repo": REPO, "browser": getattr(self, "_browser", False), "theme": self._s.cfg.get("theme", "light"), "skin": self._s.cfg.get("skin", "default"),
+        return {"title": APP_TITLE, "version": APP_VERSION,
+                "ui_scale": (self._s.cfg.get("ui_scale") or {}).get(self._machine(), 100), "machine": self._machine(), "repo": REPO, "browser": getattr(self, "_browser", False), "theme": self._s.cfg.get("theme", "light"), "skin": self._s.cfg.get("skin", "default"),
                 "tools": [{"id": t[0], "group": t[1], "label": t[2], "confirm": t[5], "kind": t[3], "fn": t[4]} for t in TOOLS],
                 "quick": [{"label": q[0], "target": q[1]} for q in QUICK], "is_win": IS_WIN or FAKE,
                 "iso_langs": mgr.ISO_LANGS,

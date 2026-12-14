@@ -426,3 +426,53 @@ async function macSoftShow() {
     if (r.ok) { toast(r.result.text); macSoftShow(); }
   };
 }
+
+/* =============================================================== BẢN TEST v6.3: THANH TRƯỢT CỠ NÚT (tab Cài phần mềm WIN) */
+function appScaleApply(v, rerender) {
+  v = Math.max(50, Math.min(200, +v || 100));
+  const g = document.getElementById("groups"); if (g && g.parentElement) g.parentElement.style.zoom = v / 100;   // zoom khung ngoài: renderGroups không xóa
+  const t = document.getElementById("atabs"); if (t) t.style.zoom = Math.max(.8, Math.min(1.3, v / 100));
+  const l = document.getElementById("szVal"); if (l) l.textContent = v + "%";
+  appScaleCols(v);
+  if (rerender && typeof renderGroups === "function") { try { renderGroups(); } catch (e) { /* bỏ qua */ } }
+}
+document.addEventListener("DOMContentLoaded", function addSizeSlider() {
+  const go = document.getElementById("bGo"); if (!go || document.getElementById("szBox")) return;
+  const box = document.createElement("span"); box.id = "szBox"; box.className = "szbox";
+  box.title = "Phóng to / thu nhỏ các nút phần mềm cho vừa màn hình máy này. Bấm 💾 để máy này nhớ.";
+  box.innerHTML = `<span class="szl">🔍 Cỡ nút</span><button class="btn sm" id="szDn" title="Nhỏ hơn">−</button>
+    <input type="range" id="szR" min="50" max="200" step="5" value="100"><button class="btn sm" id="szUp" title="To hơn">＋</button>
+    <b id="szVal">100%</b><button class="btn sm" id="szSave" title="Lưu cỡ nút cho máy này">💾 Lưu</button>`;
+  const anchor = document.getElementById("bChkUpd") || go;
+  anchor.parentElement.insertBefore(box, anchor);
+  const r = box.querySelector("#szR");
+  let tm = 0;
+  const set = (v, now) => { r.value = v; appScaleApply(v, false); clearTimeout(tm); tm = setTimeout(() => appScaleApply(r.value, true), now ? 0 : 180); };
+  r.oninput = () => set(r.value);
+  box.querySelector("#szDn").onclick = () => set(+r.value - 5, true);
+  box.querySelector("#szUp").onclick = () => set(+r.value + 5, true);
+  box.querySelector("#szVal").ondblclick = () => set(100, true);
+  box.querySelector("#szSave").onclick = async () => {
+    const res = await api("ui_scale_save", +r.value);
+    if (res && res.ok) toast(`💾 Đã lưu cỡ nút ${res.value}% cho máy ${res.machine}`);
+  };
+  const wait = setInterval(() => {
+    if (typeof INIT === "undefined" || !INIT || !INIT.version) return;
+    clearInterval(wait);
+    const v = INIT.ui_scale || 100; r.value = v; appScaleApply(v, true);
+  }, 200);
+});
+
+/* số cột nhóm theo cỡ nút: nút to -> ít cột (tên không bị cắt), nút nhỏ -> nhiều cột hơn */
+function appScaleCols(v) {
+  const g = document.getElementById("groups"), w = g && g.parentElement; if (!w) return;
+  if (!g.classList.contains("tabgrid")) { g.style.removeProperty("grid-template-columns"); return; }   // Admin dùng bố cục khác
+  const vis = w.getBoundingClientRect().width; if (!vis) return;
+  const n = Math.max(1, Math.min(5, Math.floor(vis / (v / 100) / 480)));
+  g.style.setProperty("grid-template-columns", `repeat(${n},minmax(0,1fr))`, "important");
+}
+window.addEventListener("resize", () => { const r = document.getElementById("szR"); if (r) appScaleCols(+r.value); });
+document.addEventListener("DOMContentLoaded", () => { if (typeof renderGroups !== "function") return;
+  const _rg = renderGroups;
+  renderGroups = function () { const r = _rg.apply(this, arguments); const s = document.getElementById("szR"); appScaleCols(s ? +s.value : 100); return r; };
+});

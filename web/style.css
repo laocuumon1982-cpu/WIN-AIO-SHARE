@@ -1563,3 +1563,10 @@ body.admin .abtn .cols{display:none}
 @keyframes ledGlow{0%,100%{box-shadow:0 0 0 1px rgba(56,189,248,.55),0 0 8px 2px rgba(56,189,248,.65),0 0 20px 4px rgba(37,99,235,.35)}
   50%{box-shadow:0 0 0 1px rgba(125,211,252,.9),0 0 14px 4px rgba(56,189,248,.95),0 0 34px 10px rgba(37,99,235,.55)}}
 @media (prefers-reduced-motion:reduce){.side .sidelogo img{animation:none}}
+
+/* bản TEST v6.3: thanh trượt cỡ nút */
+.szbox{display:inline-flex;align-items:center;gap:6px;padding:3px 8px;border:1px solid var(--line,#e2e8f0);border-radius:10px;background:var(--card,#fff);white-space:nowrap}
+.szbox .szl{font-weight:700;font-size:12.5px;color:#475569}
+.szbox input[type=range]{width:130px;accent-color:#2563eb;cursor:pointer}
+.szbox #szVal{min-width:42px;text-align:right;font-variant-numeric:tabular-nums;color:#1d4ed8;cursor:pointer}
+.szbox .btn.sm{padding:3px 8px;min-width:0}
