@@ -147,6 +147,8 @@ HARDSUB = ("🔤", "HardSub OCR Local Translator", "https://drive.google.com/fil
 TESTPC = ("🧪", "Tool test Laptop/PC", "https://drive.google.com/file/d/1kh5Zrgz54Nk6Rl4EeauJURbI8qLPiv_e/view", "", "Tool kiểm tra laptop / PC (Google Drive của Duy Anh)")
 EASYDRV = ("🧩", "EasyDrv7", "https://drive.google.com/file/d/1-0t9wxHVqT9WMdP6T4nHrmvE6KRziy89/view", "pass=PITVNcommunity",
            "Bộ driver offline EasyDrv7 v7.22 (Win 10/11 64-bit, Google Drive) - tự tải, giải nén (mật khẩu PITVNcommunity) rồi mở")
+CURTAIN = ("⬛", "Bật màn hình đen máy khách", r"github:laocuumon1982-cpu/MaintenanceCurtain|^MaintenanceCurtain\.exe$", "nowait",
+           "Maintenance Curtain của Duy Anh - che màn hình máy khách khi hỗ trợ từ xa (UltraViewer / TeamViewer)")
 POTPLAYER = ("▶️", "PotPlayer", "winget:Daum.PotPlayer", "", "Trình xem phim PotPlayer chính chủ (winget tự cài bản 64-bit)")
 IDM_DRIVE = ("⬇️", "Internet Download Manager", "https://drive.google.com/file/d/1HHXdoAPBMA6HdCqVFxvyqbsPpk5hiWLa/view", "",
              "Trình tải file IDM (Google Drive của Duy Anh) - tự tải về rồi mở")
@@ -299,6 +301,7 @@ DEFAULT_GROUPS = [     # (tên nhóm, cột, [nút...]) - thứ tự trong cột
         ("🖥️", "UltraViewer", "winget:DucFabulous.UltraViewer", "", ""),
         ("🖥️", "TeamViewer", "winget:TeamViewer.TeamViewer", "", ""),
         ("🖥️", "AnyDesk", "winget:AnyDesk.AnyDesk", "", ""),
+        CURTAIN,
     ]),
     ("ĐA PHƯƠNG TIỆN", 1, [
         ("🎞️", "OBS Studio", "winget:OBSProject.OBSStudio", "", ""),
@@ -1381,6 +1384,18 @@ class Store:
             done.add("t61a")
             self.cfg["migrated"] = sorted(done)
             self.save_config(persist=False)
+        if "t61b" not in done:
+            # bản TEST v6.1: HỖ TRỢ TỪ XA thêm nút Bật màn hình đen máy khách (Maintenance Curtain)
+            with self.lock:
+                db = self.db
+                g = db.execute("SELECT id FROM groups WHERE UPPER(TRIM(name))=? ORDER BY id LIMIT 1", ("HỖ TRỢ TỪ XA",)).fetchone()
+                if g and not db.execute("SELECT 1 FROM apps WHERE src=?", (CURTAIN[2],)).fetchone():
+                    n = db.execute("SELECT COALESCE(MAX(ord),-1)+1 FROM apps WHERE group_id=?", (g[0],)).fetchone()[0]
+                    db.execute("INSERT INTO apps(group_id, icon, name, src, args, note, ord) VALUES(?,?,?,?,?,?,?)", (g[0],) + CURTAIN + (n,))
+                self.commit(persist=False)
+            done.add("t61b")
+            self.cfg["migrated"] = sorted(done)
+            self.save_config(persist=False)
         if "layout510" not in done:
             # v5.10: vị trí nhóm theo hình mẫu (5 cột)
             with self.lock:
@@ -2417,6 +2432,8 @@ Remove-Item $d -Recurse -Force; 'OK'
         a = shlex.split(args, posix=False) if args else []
         autopw = next((x.split("=", 1)[1] for x in a if x.lower().startswith("autopw=")), "")   # v5.14: tự nhập mật khẩu khi tool mở
         a = [x for x in a if not x.lower().startswith("autopw=")]
+        nowait = any(x.lower() == "nowait" for x in a)        # bản TEST v6.1: tool chạy lâu (vd màn hình đen) -> mở rồi đi tiếp, không chờ đóng
+        a = [x for x in a if x.lower() != "nowait"]
         if ext == ".zip" and any(x.lower().startswith("pass=") for x in a):
             ext = ".7z"                                       # zip có mật khẩu: giải nén bằng 7-Zip / WinRAR (đọc được cả AES)
         if ext == ".zip":
@@ -2461,6 +2478,10 @@ Remove-Item $d -Recurse -Force; 'OK'
         if ext == ".msi":
             stop = self._est_start(self._tau_for(p))
             code = subprocess.call(["msiexec", "/i", str(p)] + a)
+        elif ext == ".exe" and nowait:
+            subprocess.Popen([str(p)] + a, cwd=str(p.parent))
+            self.log(f"Đã mở {p.name}")
+            return "ok", ""
         elif ext == ".exe" and autopw:
             proc = subprocess.Popen([str(p)] + a, cwd=str(p.parent))
             threading.Thread(target=autotype_pw, args=(proc.pid, autopw), kwargs={"log": self.log}, daemon=True).start()
