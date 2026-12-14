@@ -9,6 +9,7 @@ Giao diện web trong cửa sổ app (pywebview / Edge WebView2), cùng phong c�
 Chạy:  python win_aio.py            -> cửa sổ app (pip install pywebview requests)
        python win_aio.py --serve    -> mở bằng trình duyệt (để thử)
 """
+import base64
 import ctypes
 import datetime as dt
 import hashlib
@@ -35,7 +36,7 @@ import apple
 import officex
 
 APP_TITLE = "WIN AIO"
-APP_VERSION = "v6.1 (TEST)"     # bản thử nghiệm (không đưa lên GitHub) - số 6.0 lớn hơn bản GitHub nên không bị ép cập nhật
+APP_VERSION = "v6.2 (TEST)"     # bản thử nghiệm (không đưa lên GitHub) - số 6.0 lớn hơn bản GitHub nên không bị ép cập nhật
 REPO = "laocuumon1982-cpu/WIN-AIO-SHARE"                       # nơi phát hành bản mới (nút Cập nhật)
 EXE_NAME = "Win AIO by Duy Anh.exe"
 IS_WIN = os.name == "nt"
@@ -149,6 +150,9 @@ EASYDRV = ("🧩", "EasyDrv7", "https://drive.google.com/file/d/1-0t9wxHVqT9WMdP
            "Bộ driver offline EasyDrv7 v7.22 (Win 10/11 64-bit, Google Drive) - tự tải, giải nén (mật khẩu PITVNcommunity) rồi mở")
 CURTAIN = ("⬛", "Bật màn hình đen máy khách", r"github:laocuumon1982-cpu/MaintenanceCurtain|^MaintenanceCurtain\.exe$", "nowait",
            "Maintenance Curtain của Duy Anh - che màn hình máy khách khi hỗ trợ từ xa (UltraViewer / TeamViewer)")
+MCHAT = ("💬", "MChat", "winget:9NZ5W8JK40H1", "", "Zalo, Messenger, WhatsApp, Telegram\ntrong một app")
+PS_GROUP = "POWERSHELL"
+PS_BTNS = [("🔷", f"Lệnh PowerShell {i}", "ps:", "", "Bật Admin, bấm ✎ để đổi tên và nhập lệnh PowerShell") for i in range(1, 5)]
 POTPLAYER = ("▶️", "PotPlayer", "winget:Daum.PotPlayer", "", "Trình xem phim PotPlayer chính chủ (winget tự cài bản 64-bit)")
 IDM_DRIVE = ("⬇️", "Internet Download Manager", "https://drive.google.com/file/d/1HHXdoAPBMA6HdCqVFxvyqbsPpk5hiWLa/view", "",
              "Trình tải file IDM (Google Drive của Duy Anh) - tự tải về rồi mở")
@@ -348,6 +352,7 @@ DEFAULT_GROUPS = [     # (tên nhóm, cột, [nút...]) - thứ tự trong cột
         ("⌨️", "EVKey", "winget:lamquangminh.EVKey", "", ""),
     ]),
     ("NHẮN TIN - HỌP", 3, [
+        MCHAT,
         ("💬", "Zalo PC", "winget:VNGCorp.Zalo", "", ""),
         ("📞", "Viber", "winget:Rakuten.Viber", "", ""),
         ("🟢", "WhatsApp", "winget:9NKSQGP7F2NH", "", "Cài từ Microsoft Store"),
@@ -654,6 +659,8 @@ def src_kind(src):
         return "cmd"
     if s.lower().startswith("embed:"):
         return "embed"
+    if s.lower().startswith("ps:"):
+        return "ps"
     if s.lower().startswith("office:"):
         return "office"
     if s.lower().startswith("open:"):
@@ -663,6 +670,17 @@ def src_kind(src):
     if re.match(r"^https?://", s, re.I):
         return "web"
     return "file"
+
+
+def open_ps_window(cmd):
+    """Bản TEST v6.2: mở cửa sổ PowerShell (quyền như tool) chạy lệnh người dùng tự nhập, giữ cửa sổ để xem kết quả."""
+    cmd = (cmd or "").strip()
+    if FAKE or not IS_WIN:
+        return True
+    enc = base64.b64encode(cmd.encode("utf-16-le")).decode()
+    subprocess.Popen([_PS_EXE, "-NoExit", "-NoProfile", "-ExecutionPolicy", "Bypass", "-EncodedCommand", enc],
+                     cwd=os.environ.get("USERPROFILE", "C:\\"), creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0))
+    return True
 
 
 def resolve_github(src):
@@ -1394,6 +1412,24 @@ class Store:
                     db.execute("INSERT INTO apps(group_id, icon, name, src, args, note, ord) VALUES(?,?,?,?,?,?,?)", (g[0],) + CURTAIN + (n,))
                 self.commit(persist=False)
             done.add("t61b")
+            self.cfg["migrated"] = sorted(done)
+            self.save_config(persist=False)
+        if "t62a" not in done:
+            # bản TEST v6.2: NHẮN TIN - HỌP thêm MChat lên đầu; nhóm POWERSHELL (4 nút lệnh tự nhập) trong tab Active & Kho
+            with self.lock:
+                db = self.db
+                g = db.execute("SELECT id FROM groups WHERE UPPER(TRIM(name))=? ORDER BY id LIMIT 1", ("NHẮN TIN - HỌP",)).fetchone()
+                if g and not db.execute("SELECT 1 FROM apps WHERE src=?", (MCHAT[2],)).fetchone():
+                    db.execute("UPDATE apps SET ord=ord+1 WHERE group_id=?", (g[0],))
+                    db.execute("INSERT INTO apps(group_id, icon, name, src, args, note, ord) VALUES(?,?,?,?,?,?,?)", (g[0],) + MCHAT + (0,))
+                if not db.execute("SELECT 1 FROM groups WHERE UPPER(TRIM(name))=?", (PS_GROUP,)).fetchone():
+                    o = db.execute("SELECT COALESCE(MAX(ord),-1)+1 FROM groups WHERE col=0").fetchone()[0]
+                    gp = db.execute("SELECT COALESCE(MAX(gpos),-1)+1 FROM groups").fetchone()[0]
+                    gid = db.execute("INSERT INTO groups(name, ord, col, gpos) VALUES(?,?,?,?)", (PS_GROUP, o, 0, gp)).lastrowid
+                    for i, a in enumerate(PS_BTNS):
+                        db.execute("INSERT INTO apps(group_id, icon, name, src, args, note, ord) VALUES(?,?,?,?,?,?,?)", (gid,) + a + (i,))
+                self.commit(persist=False)
+            done.add("t62a")
             self.cfg["migrated"] = sorted(done)
             self.save_config(persist=False)
         if "layout510" not in done:
@@ -2165,6 +2201,12 @@ Remove-Item $d -Recurse -Force; 'OK'
             r = extra.embed_install(j, src.split(":", 1)[1].strip(), "")
             self.log(r["text"], "dim")
             return "ok", ""
+        if kind == "ps":               # bản TEST v6.2: nút lệnh PowerShell tự nhập
+            c = src.split(":", 1)[1].strip()
+            if not c:
+                return "err", "Nút chưa có lệnh PowerShell (bật Admin rồi bấm ✎ để nhập lệnh)"
+            open_ps_window(c)
+            return "ok", "đã mở PowerShell"
         if kind == "winget":
             return self._winget(src.split(":", 1)[1].strip(), args)
         if kind == "cmd":
@@ -3435,7 +3477,7 @@ class Api:
     def _app_installed(self, a, progs, files):
         """(đã có?, phiên bản) theo: file portable đã tải trong thư mục tải về / phần mềm đã cài trong Windows."""
         kind, src = src_kind(a["src"]), (a["src"] or "").strip()
-        if kind in ("cmd", "open", "none", "embed"):
+        if kind in ("cmd", "open", "none", "embed", "ps"):
             return None
         if kind == "office":
             for p in progs:
@@ -4235,6 +4277,9 @@ class Api:
         else:
             open_target(target)
         return True
+
+    def ps_open(self, cmd):
+        return open_ps_window(cmd)
 
     def open_path(self, p):
         p = Path(p)

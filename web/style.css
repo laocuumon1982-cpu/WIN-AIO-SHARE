@@ -1555,3 +1555,11 @@ body.admin .abtn .cols{display:none}
 .crt.shut .crto{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:9px;border:1px solid #cbd5e1;background:#0f1a12;color:#86efac;
   font:700 12px system-ui;cursor:pointer;box-shadow:0 2px 0 #cbd5e1}
 .crt.shut .crto:hover{filter:brightness(1.2)}
+
+/* bản TEST v6.2: logo robot viền LED xanh dương phát sáng */
+.side .sidelogo{padding:10px 0}
+.side .sidelogo img{border:2px solid #38bdf8;box-shadow:0 0 0 1px rgba(56,189,248,.55),0 0 10px 2px rgba(56,189,248,.75),0 0 26px 6px rgba(37,99,235,.45),inset 0 0 12px rgba(56,189,248,.35);
+  animation:ledGlow 2.4s ease-in-out infinite}
+@keyframes ledGlow{0%,100%{box-shadow:0 0 0 1px rgba(56,189,248,.55),0 0 8px 2px rgba(56,189,248,.65),0 0 20px 4px rgba(37,99,235,.35)}
+  50%{box-shadow:0 0 0 1px rgba(125,211,252,.9),0 0 14px 4px rgba(56,189,248,.95),0 0 34px 10px rgba(37,99,235,.55)}}
+@media (prefers-reduced-motion:reduce){.side .sidelogo img{animation:none}}

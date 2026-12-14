@@ -121,7 +121,7 @@ async function checkUpdates() {
   Object.entries(r.result.update || {}).forEach(([k, v]) => { UPD[+k] = v; });
   renderGroups(); toast(r.result.text);
 }
-const KIND = {embed: "NHÚNG SẴN", web: "WEB", winget: "WINGET", file: "FILE", cmd: "LỆNH", office: "OFFICE", open: "LINK", github: "GITHUB", none: "CHƯA CÓ NGUỒN"};
+const KIND = {embed: "NHÚNG SẴN", web: "WEB", winget: "WINGET", file: "FILE", cmd: "LỆNH", ps: "POWERSHELL", office: "OFFICE", open: "LINK", github: "GITHUB", none: "CHƯA CÓ NGUỒN"};
 let lastFull, INIT = {}, G = [], NCOL = 4, LAYOUT = "grid", page = "system", ADMIN = false, picked = new Set(), logSeq = 0, ST = {}, HIST = [];
 
 function showPage(p) {
@@ -265,7 +265,7 @@ const APP_TABS = [
   ["🌐", "Internet & Liên lạc", "#2563eb", ["TRÌNH DUYỆT WEB", "NHẮN TIN - HỌP", "HỖ TRỢ TỪ XA"]],
   ["🎬", "Video · Ảnh · AI", "#9333ea", ["ĐA PHƯƠNG TIỆN", "EDIT VIDEO / SUB / TTS", "ĐỒ HỌA - ẢNH"]],
   ["🛠️", "Tiện ích & Hệ thống", "#0d9488", ["TIỆN ÍCH", "AVL", "UNINSTALLER TOOL", "THƯ VIỆN HỆ THỐNG", "GIẢ LẬP ANDROID", "LẬP TRÌNH"]],
-  ["🔑", "Active & Kho", "#d97706", ["ACTIVE", "KHO PHẦN MỀM"]],
+  ["🔑", "Active & Kho", "#d97706", ["ACTIVE", "KHO PHẦN MỀM", "POWERSHELL"]],
 ];
 const TAB_COLORS = ["#e11d48", "#2563eb", "#9333ea", "#0d9488", "#d97706", "#16a34a", "#db2777", "#0891b2", "#64748b"];
 let ATAB = 0, TABS = null, TMODEL = [];
@@ -594,6 +594,10 @@ $("groups").onclick = async e => {
     if (a.kind === "office") return openOffice();
     if (a.kind === "embed") return embedInstall(a);
     if (a.kind === "open") { await api("quick", a.src.slice(5).trim()); return toast("🌐 Đang mở " + a.name); }
+    if (a.kind === "ps") {                                       // bản TEST v6.2: nút lệnh PowerShell tự nhập
+      if (!a.src.slice(3).trim()) { if (ADMIN) return editApp(a, gid); return toast("Nút này chưa có lệnh. Mở Admin rồi bấm ✎ để nhập lệnh PowerShell.", "err"); }
+      await api("ps_open", a.src.slice(3).trim()); return toast("🔷 Đang mở PowerShell: " + a.name);
+    }
     if (a.kind === "none") { if (ADMIN) return editApp(a, gid); return toast("Nút này chưa có nguồn. Mở Admin rồi bấm ✎ để thêm link.", "err"); }
     await api("install", [a.id]); toast("▶ " + a.name);
   }
@@ -628,12 +632,18 @@ const EMOJI = "📦 🌐 ⌨️ 📄 📝 🎬 🎞️ 🖥️ 💬 ☁️ ⚙�
 function editApp(a, gid) {
   const isNew = !a;
   a = a || {id: 0, icon: "📦", name: "", src: "", args: "", note: "", group_id: gid};
+  const gnm = upN((G.find(g => g.id === (a.group_id || gid)) || {}).name || "");
+  const isPs = /^ps:/i.test(a.src || "") || (isNew && gnm === "POWERSHELL");     // bản TEST v6.2: nút lệnh PowerShell
   const gopts = G.map(g => `<option value="${g.id}"${g.id === (a.group_id || gid) ? " selected" : ""}>${esc(g.name)}</option>`).join("");
   return dialog({title: isNew ? "Thêm phần mềm" : "Sửa nút: " + a.name, width: 640,
     body: `<label class="fl">TÊN NÚT</label>
       <div class="row2"><input id="eIcon" style="width:56px;flex:none;text-align:center;font-size:16px" value="${esc(a.icon)}">
         <input id="eName" value="${esc(a.name)}" placeholder="VD: Google Chrome"></div>
       <div class="emo">${EMOJI.map(x => `<span>${x}</span>`).join("")}</div>
+      <div id="ePsBox"${isPs ? "" : " hidden"}><label class="fl">LỆNH POWERSHELL (bấm nút sẽ mở cửa sổ PowerShell chạy lệnh này, nhiều dòng được)</label>
+        <textarea id="ePs" spellcheck="false" style="width:100%;height:150px;font:13px/1.45 Consolas,monospace;padding:8px;border-radius:8px;border:1px solid #cbd5e1;background:#0f172a;color:#e2e8f0" placeholder="VD: Get-ComputerInfo | Select-Object OsName, OsVersion, CsProcessors">${esc(isPs ? (a.src || "").replace(/^ps:/i, "") : "")}</textarea>
+        <div class="help">Cửa sổ PowerShell mở bằng quyền của tool (Admin) và giữ lại để xem kết quả. <a id="eToSrc">Đổi thành nút cài phần mềm</a></div></div>
+      <div id="eSrcBox"${isPs ? " hidden" : ""}>
       <label class="fl">NGUỒN APP (link tải / file trên máy / winget / lệnh)</label>
       <div class="row2"><input id="eSrc" value="${esc(a.src)}" placeholder="https://...  hoặc  Soft\\UniKey.exe  hoặc  winget:Google.Chrome">
         <button class="btn sm" id="ePick">📂 Chọn file</button><button class="btn sm" id="eTest">🧪 Thử</button></div>
@@ -645,7 +655,7 @@ function editApp(a, gid) {
         <code>cmd:lệnh</code> chạy lệnh Windows bằng quyền Admin. <code>page:trang-web|mẫu-link</code> đọc trang web lấy link tải mới nhất. <code>office:</code> mở cửa sổ cài MS Office.<br>
         <code>open:https://...</code> chỉ mở link bằng trình duyệt (kho phần mềm, trang tải...).<br>
         <code>github:chủ/repo|mẫu-tên-file</code> luôn tải file mới nhất trên GitHub, VD <code>github:storytold/wordcraft|windows-x64-portable\.zip$</code>.<br>
-        <code>winget:9NKSQGP7F2NH</code> (ID 12 ký tự) cài từ Microsoft Store.</div>
+        <code>winget:9NKSQGP7F2NH</code> (ID 12 ký tự) cài từ Microsoft Store. <code>ps:lệnh</code> mở PowerShell chạy lệnh — <a id="eToPs">nhập lệnh PowerShell</a>.</div></div>
       <label class="fl">THAM SỐ CÀI ĐẶT (không bắt buộc, VD cài im lặng: /S, /silent, /quiet)</label>
       <input id="eArgs" style="width:100%" value="${esc(a.args)}">
       <div class="row2" style="margin-top:4px;gap:14px">
@@ -654,11 +664,14 @@ function editApp(a, gid) {
       <div class="err"></div>`,
     left: isNew ? "" : `<button class="btn out" id="eDel">🗑 Xóa nút</button><button class="btn sm" id="eUp" title="Đưa lên">▲</button><button class="btn sm" id="eDown" title="Đưa xuống">▼</button>`,
     buttons: [{text: "Hủy", value: false}, {text: "✓ Lưu", cls: "green", def: true, click: async c => {
-      const d = {id: a.id, icon: c.q("#eIcon").value, name: c.q("#eName").value.trim(), src: c.q("#eSrc").value.trim(),
+      const ps = !c.q("#ePsBox").hidden;
+      const d = {id: a.id, icon: c.q("#eIcon").value, name: c.q("#eName").value.trim(), src: ps ? "ps:" + c.q("#ePs").value.trim() : c.q("#eSrc").value.trim(),
         args: c.q("#eArgs").value, note: c.q("#eNote").value, group_id: +c.q("#eGroup").value};
       if (!d.name) { c.err("Chưa nhập tên nút"); return false; }
       await api("save_app", d); await loadGroups(); toast("Đã lưu nút " + d.name); return true; }}],
     onOpen: c => {
+      c.q("#eToSrc").onclick = () => { c.q("#ePsBox").hidden = true; c.q("#eSrcBox").hidden = false; if (/^ps:/i.test(c.q("#eSrc").value)) c.q("#eSrc").value = ""; };
+      c.q("#eToPs").onclick = () => { c.q("#eSrcBox").hidden = true; c.q("#ePsBox").hidden = false; c.q("#ePs").focus(); };
       c.q(".emo").onclick = e => { if (e.target.tagName === "SPAN") c.q("#eIcon").value = e.target.textContent; };
       c.q("#ePick").onclick = async () => { const p = await api("pick_file"); if (p) c.q("#eSrc").value = p; else if (p === null && !window.pywebview) toast("Bản trình duyệt: hãy gõ đường dẫn vào ô"); };
       c.q("#eTest").onclick = async () => { c.q("#eInfo").innerHTML = '<span class="spin"></span> Đang kiểm tra...'; c.q("#eInfo").textContent = await api("test_source", c.q("#eSrc").value); };
