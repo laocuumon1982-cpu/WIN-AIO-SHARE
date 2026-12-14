@@ -150,6 +150,10 @@ EASYDRV = ("🧩", "EasyDrv7", "https://drive.google.com/file/d/1-0t9wxHVqT9WMdP
            "Bộ driver offline EasyDrv7 v7.22 (Win 10/11 64-bit, Google Drive) - tự tải, giải nén (mật khẩu PITVNcommunity) rồi mở")
 CURTAIN = ("⬛", "Bật màn hình đen máy khách", r"github:laocuumon1982-cpu/MaintenanceCurtain|^MaintenanceCurtain\.exe$", "nowait",
            "Maintenance Curtain của Duy Anh - che màn hình máy khách khi hỗ trợ từ xa (UltraViewer / TeamViewer)")
+MANGADL = ("📚", "Manga Downloader", "https://www.mediafire.com/file/o47h3doeb8sx5tb/KnightComic_v2.0.1.zip", "",
+           "N7BF1-7XFK1-35609-1GMAD-EHBE8-FG9V3")
+RUSTDESK = ("🦀", "RustDesk", r"github:rustdesk/rustdesk|^rustdesk-[\d.]+-x86_64\.exe$", "",
+            "RustDesk mã nguồn mở - bản x86_64 chạy được luôn, không bắt buộc cài")
 MCHAT = ("💬", "MChat", "winget:9NZ5W8JK40H1", "", "Zalo, Messenger, WhatsApp, Telegram\ntrong một app")
 PS_GROUP = "POWERSHELL"
 PS_BTNS = [("🔷", f"Lệnh PowerShell {i}", "ps:", "", "Bật Admin, bấm ✎ để đổi tên và nhập lệnh PowerShell") for i in range(1, 5)]
@@ -305,6 +309,7 @@ DEFAULT_GROUPS = [     # (tên nhóm, cột, [nút...]) - thứ tự trong cột
         ("🖥️", "UltraViewer", "winget:DucFabulous.UltraViewer", "", ""),
         ("🖥️", "TeamViewer", "winget:TeamViewer.TeamViewer", "", ""),
         ("🖥️", "AnyDesk", "winget:AnyDesk.AnyDesk", "", ""),
+        RUSTDESK,
         CURTAIN,
     ]),
     ("ĐA PHƯƠNG TIỆN", 1, [
@@ -1432,6 +1437,24 @@ class Store:
             done.add("t62a")
             self.cfg["migrated"] = sorted(done)
             self.save_config(persist=False)
+        if "t62b" not in done:
+            # bản TEST v6.2: DOWNLOAD thêm Manga Downloader; HỖ TRỢ TỪ XA thêm RustDesk ngay dưới AnyDesk
+            with self.lock:
+                db = self.db
+                g = db.execute("SELECT id FROM groups WHERE UPPER(TRIM(name))=? ORDER BY id LIMIT 1", ("DOWNLOAD",)).fetchone()
+                if g and not db.execute("SELECT 1 FROM apps WHERE src=?", (MANGADL[2],)).fetchone():
+                    n = db.execute("SELECT COALESCE(MAX(ord),-1)+1 FROM apps WHERE group_id=?", (g[0],)).fetchone()[0]
+                    db.execute("INSERT INTO apps(group_id, icon, name, src, args, note, ord) VALUES(?,?,?,?,?,?,?)", (g[0],) + MANGADL + (n,))
+                g = db.execute("SELECT id FROM groups WHERE UPPER(TRIM(name))=? ORDER BY id LIMIT 1", ("HỖ TRỢ TỪ XA",)).fetchone()
+                if g and not db.execute("SELECT 1 FROM apps WHERE src=?", (RUSTDESK[2],)).fetchone():
+                    any_ = db.execute("SELECT ord FROM apps WHERE group_id=? AND src LIKE 'winget:AnyDesk%' LIMIT 1", (g[0],)).fetchone()
+                    pos = (any_[0] + 1) if any_ else db.execute("SELECT COALESCE(MAX(ord),-1)+1 FROM apps WHERE group_id=?", (g[0],)).fetchone()[0]
+                    db.execute("UPDATE apps SET ord=ord+1 WHERE group_id=? AND ord>=?", (g[0], pos))
+                    db.execute("INSERT INTO apps(group_id, icon, name, src, args, note, ord) VALUES(?,?,?,?,?,?,?)", (g[0],) + RUSTDESK + (pos,))
+                self.commit(persist=False)
+            done.add("t62b")
+            self.cfg["migrated"] = sorted(done)
+            self.save_config(persist=False)
         if "layout510" not in done:
             # v5.10: vị trí nhóm theo hình mẫu (5 cột)
             with self.lock:
@@ -2385,6 +2408,22 @@ Remove-Item $d -Recurse -Force; 'OK'
             self.log(f"Không tìm thấy {name} trong Start menu - gõ tên app vào ô tìm kiếm Start để mở.", "warn")
 
     @staticmethod
+    def _mediafire_direct(html):
+        """Bản TEST v6.2: trang MediaFire (mediafire.com/file/...) -> link tải thật trên downloadNNNN.mediafire.com."""
+        m = re.search(r'href="(https?://download\d*\.mediafire\.com/[^"]+)"', html)
+        if m:
+            return m.group(1).replace("&amp;", "&")
+        m = re.search(r'data-scrambled-url="([^"]+)"', html)
+        if m:
+            try:
+                u = base64.b64decode(m.group(1)).decode("utf-8", "ignore")
+                if u.startswith("http"):
+                    return u
+            except Exception:                   # noqa: BLE001
+                pass
+        return ""
+
+    @staticmethod
     def _gdrive_direct(url):
         m = re.search(r"drive\.google\.com/(?:file/d/|open\?id=|uc\?.*?id=)([\w-]{20,})", url)
         if m:
@@ -2430,6 +2469,11 @@ Remove-Item $d -Recurse -Force; 'OK'
                 params = dict(re.findall(r'name="([^"]+)"\s+value="([^"]*)"', html))
                 r = s.get(form.group(1).replace("&amp;", "&"), params=params, stream=True, timeout=30)
                 ctype = r.headers.get("Content-Type", "")
+            elif "mediafire.com" in r.url:              # MediaFire: lấy link nút Download trong trang
+                real = self._mediafire_direct(html)
+                if real:
+                    r = s.get(real, stream=True, timeout=30, allow_redirects=True, headers={"Referer": url})
+                    ctype = r.headers.get("Content-Type", "")
             if "text/html" in ctype:
                 os.startfile(r.url if IS_WIN else url)       # noqa: S606
                 self.log(f"Link là trang web (không phải file), đã mở bằng trình duyệt: {url}")
@@ -4125,6 +4169,12 @@ class Api:
             r = requests.get(Engine._gdrive_direct(src), stream=True, timeout=15, allow_redirects=True,
                              headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"})
             ct = r.headers.get("Content-Type", "")
+            if "text/html" in ct and "mediafire.com" in r.url:
+                real = Engine._mediafire_direct(r.text)
+                if real:
+                    r = requests.get(real, stream=True, timeout=15, allow_redirects=True,
+                                     headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)", "Referer": src})
+                    ct = r.headers.get("Content-Type", "")
             size = int(r.headers.get("Content-Length") or 0)
             r.close()
             if "text/html" in ct:
