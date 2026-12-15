@@ -1,0 +1,118 @@
+{
+  "download_dir": "Data\\Downloads",
+  "keep_installer": true,
+  "theme": "light",
+  "skin": "default",
+  "admin_salt": "winaio57",
+  "admin_hash": "0a431617ee200f53e19161aec01333b0ca3f94537ec9379b9c1836548e887ce3",
+  "window": {
+    "width": 1936,
+    "height": 1048
+  },
+  "migrated": [
+    "active512",
+    "kho",
+    "layout510",
+    "noclaude52",
+    "notes217",
+    "office",
+    "office53",
+    "presets",
+    "pw57",
+    "skin47",
+    "skin48",
+    "t519a",
+    "t60a",
+    "t60b",
+    "t60c",
+    "t60d",
+    "t60e",
+    "t60f",
+    "t61a",
+    "t61b",
+    "t62a",
+    "t62b",
+    "t63a",
+    "v219",
+    "v223",
+    "v28",
+    "v31",
+    "v32",
+    "v35",
+    "v36",
+    "v39",
+    "v40",
+    "v44",
+    "v514",
+    "v515",
+    "web"
+  ],
+  "fit_n": 5,
+  "layout": "fit",
+  "winget_auto": true,
+  "app_tabs": [
+    {
+      "icon": "⭐",
+      "name": "Văn phòng",
+      "color": "#e11d48",
+      "groups": [
+        17,
+        18,
+        14,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "icon": "🌐",
+      "name": "Internet & Liên lạc",
+      "color": "#2563eb",
+      "groups": [
+        6,
+        5,
+        24
+      ]
+    },
+    {
+      "icon": "🎬",
+      "name": "Video · Ảnh · AI",
+      "color": "#9333ea",
+      "groups": [
+        23,
+        21,
+        19,
+        22,
+        4,
+        16
+      ]
+    },
+    {
+      "icon": "🛠️",
+      "name": "Tiện ích & Hệ thống",
+      "color": "#0d9488",
+      "groups": [
+        20,
+        7,
+        15,
+        12,
+        9,
+        10,
+        11
+      ]
+    },
+    {
+      "icon": "🔑",
+      "name": "Active & Kho",
+      "color": "#d97706",
+      "groups": [
+        8,
+        13,
+        25
+      ]
+    }
+  ],
+  "ui_scale": {
+    "DUYANH": 90
+  }
+}

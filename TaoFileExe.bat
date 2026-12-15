@@ -11,7 +11,7 @@ python -m pip install --upgrade pywebview requests pyinstaller
 if errorlevel 1 goto :loi
 echo.
 echo [2/3] Dong goi file exe (mat 1-3 phut)...
-python -m PyInstaller --noconfirm --clean --onefile --noconsole --uac-admin --name "Win AIO by Duy Anh" --icon icon.ico --add-data "icon.ico;." --add-data "web;web" --collect-all webview --collect-all pythonnet --collect-all clr_loader win_aio.py
+python -m PyInstaller --noconfirm --clean --onefile --noconsole --uac-admin --name "Win AIO by Duy Anh" --icon icon.ico --add-data "icon.ico;." --add-data "web;web" --add-data "notes;notes" --add-data "embed;embed" --add-data "seed;seed" --runtime-hook rth_seed.py --collect-all webview --collect-all pythonnet --collect-all clr_loader win_aio.py
 if errorlevel 1 goto :loi
 copy /y "dist\Win AIO by Duy Anh.exe" "Win AIO by Duy Anh.exe" >nul
 echo.

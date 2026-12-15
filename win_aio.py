@@ -37,7 +37,7 @@ import apple
 import officex
 
 APP_TITLE = "WIN AIO"
-APP_VERSION = "v6.4 (TEST)"     # bản thử nghiệm (không đưa lên GitHub) - số 6.0 lớn hơn bản GitHub nên không bị ép cập nhật
+APP_VERSION = "v6.4"
 REPO = "laocuumon1982-cpu/WIN-AIO-SHARE"                       # nơi phát hành bản mới (nút Cập nhật)
 EXE_NAME = "Win AIO by Duy Anh.exe"
 IS_WIN = os.name == "nt"
