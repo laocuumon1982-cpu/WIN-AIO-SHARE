@@ -37,7 +37,7 @@ import apple
 import officex
 
 APP_TITLE = "WIN AIO"
-APP_VERSION = "v6.6"
+APP_VERSION = "v6.7"
 REPO = "laocuumon1982-cpu/WIN-AIO-SHARE"                       # nơi phát hành bản mới (nút Cập nhật)
 EXE_NAME = "Win AIO by Duy Anh.exe"
 IS_WIN = os.name == "nt"
@@ -3541,6 +3541,38 @@ class Api:
         self._level = ""                     # v5.8: "full" (thấy tất cả) hoặc "limited" (ẩn ACTIVE, KHO PHẦN MỀM)
         self._upd = {}
         self._quit_fn = None
+        if "--autorun" in sys.argv:          # v6.7: ISO làm bằng Custom ISO - lần đăng nhập đầu tự cài phần mềm đã chọn
+            threading.Thread(target=self._autorun, daemon=True).start()
+
+    def _autorun(self):
+        f = Path(DATA) / "autorun.json"
+        if not f.exists():
+            return
+        try:
+            names = json.loads(f.read_text(encoding="utf-8")).get("apps") or []
+        except Exception:                   # noqa: BLE001
+            return
+        self._e.log(f"💿 Custom ISO: chờ có mạng để cài {len(names)} phần mềm đã chọn khi làm ISO...", "dim")
+        import requests
+        for _ in range(180):                 # chờ mạng tối đa ~15 phút
+            try:
+                requests.get("https://api.github.com", timeout=5)
+                break
+            except Exception:               # noqa: BLE001
+                time.sleep(5)
+        time.sleep(3)
+        apps = {}
+        for g in self._s.groups():
+            for a in g["apps"]:
+                apps.setdefault(norm_name(a["name"]), a)
+        ids = [apps[norm_name(n)]["id"] for n in names if norm_name(n) in apps]
+        try:
+            f.rename(f.with_name("autorun.done.json"))
+        except OSError:
+            pass
+        if ids:
+            self._e.log(f"💿 Custom ISO: bắt đầu cài {len(ids)} phần mềm.", "ok")
+            self._e.enqueue(ids)
 
     def _need_admin(self):
         if not self._admin:
@@ -3550,6 +3582,102 @@ class Api:
     @staticmethod
     def _machine():
         return (os.environ.get("COMPUTERNAME") or platform.node() or "may").upper()
+
+    # ---- v6.7: CUSTOM ISO (giao diện trong Win AIO, build bằng Win11 Builder nhúng sẵn)
+    CISO_DEF = {"iso": "", "edition": "", "tz": "SE Asia Standard Time", "optimize": True, "cleanup": True,
+                "tweaks": ["nobitlocker", "noads", "showext", "nofaststart", "oldmenu", "numlock", "noedgefirst"],
+                "ctx": ["takeown", "cmdhere", "pshere", "copyto", "moveto", "restartexp"],
+                "appx": None, "apps": [], "pcname": "", "user": "Admin", "pass": "", "tpm": True, "msa": True, "out_dir": ""}
+
+    def ciso_info(self):
+        st = dict(self.CISO_DEF)
+        st.update(self._s.cfg.get("custom_iso") or {})
+        cat = extra.ciso_catalog()
+        if st.get("appx") is None:          # mặc định như Win11 Builder: gỡ app "An toàn" (trừ MSN Weather)
+            st["appx"] = [a["key"] for a in cat["appx"] if a["safety"] == "safe" and a["key"] != "weather"]
+        return {"cat": cat, "state": st, "out_default": str(Path(DATA) / "ISO")}
+
+    def ciso_save(self, st):
+        cur = dict(self._s.cfg.get("custom_iso") or {})
+        cur.update({k: v for k, v in (st or {}).items() if k in self.CISO_DEF})
+        self._s.cfg["custom_iso"] = cur
+        self._s.save_config()
+        return True
+
+    def _ciso_build(self, j, st):
+        """Ghi lựa chọn vào config.json của Win11 Builder rồi mở Win11 Builder --autobuild (đọc ISO xong tự build).
+        Có chọn phần mềm: đóng gói Win AIO + danh sách cài vào C:\\WinAIO, lần đăng nhập đầu Win AIO tự mở và cài."""
+        self.ciso_save(st)
+        st = self.ciso_info()["state"]
+        iso = str(mgr.absp(st.get("iso") or ""))
+        if not st.get("iso") or (not FAKE and not Path(iso).is_file()):
+            raise RuntimeError("Hãy chọn file ISO Windows gốc.")
+        j["pct"], j["text"] = -1, "Chuẩn bị Win11 Builder..."
+        exe, wd, tag = extra.w11b_prepare(j)
+        out_dir = Path(mgr.absp(st.get("out_dir"))) if st.get("out_dir") else Path(DATA) / "ISO"
+        ed = (st.get("edition") or "").strip()
+        tagname = re.sub(r"[^A-Za-z0-9]+", "_", ed.replace("Windows ", "Win")).strip("_") or "Windows"
+        out = out_dir / f"Custom_{tagname}_{time.strftime('%Y%m%d_%H%M')}.iso"
+        names = []
+        by_id = {a["id"]: a for g in self._s.groups() for a in g["apps"]}
+        for i in st.get("apps") or []:
+            a = by_id.get(int(i))
+            if a and (a.get("src") or "").strip():
+                names.append(a["name"])
+        folder = script = shortcuts = ""
+        if names:
+            j["text"] = f"Đóng gói Win AIO + {len(names)} phần mềm vào C:\\WinAIO..."
+            root = Path(DATA) / "CustomISO"
+            pkg = root / "WinAIO"
+            shutil.rmtree(pkg, ignore_errors=True)
+            (pkg / "Data").mkdir(parents=True, exist_ok=True)
+            if getattr(sys, "frozen", False):
+                shutil.copy2(sys.executable, pkg / EXE_NAME)
+            else:
+                (pkg / EXE_NAME).write_text("bản chạy bằng Python - không có exe", encoding="utf-8")
+            data = Path(DATA)
+            if (data / "config.json").exists():
+                shutil.copy2(data / "config.json", pkg / "Data" / "config.json")
+            for m in data.glob(".seed_*"):          # để exe trong ISO không chép đè dữ liệu nhúng sẵn lên danh sách này
+                shutil.copy2(m, pkg / "Data" / m.name)
+            import sqlite3
+            with self._s.lock:
+                dst = sqlite3.connect(str(pkg / "Data" / "winaio.db"))
+                self._s.db.backup(dst)
+                dst.close()
+            (pkg / "Data" / "autorun.json").write_text(json.dumps(
+                {"apps": names, "from": APP_VERSION, "time": time.strftime("%Y-%m-%d %H:%M")}, ensure_ascii=False, indent=1), encoding="utf-8")
+            script_p = root / "WinAIO_LanDau.cmd"
+            script_p.write_text("@echo off\r\nrem Win AIO > Custom ISO: lan dang nhap dau mo Win AIO de tu cai phan mem da chon\r\n"
+                                f'start "" "C:\\WinAIO\\{EXE_NAME}" --autorun\r\n', encoding="ascii")
+            folder, script = str(pkg), str(script_p)
+            shortcuts = f"{EXE_NAME}|Win AIO by Duy Anh|1|0"
+        cfgp = wd / "config.json"
+        try:
+            c = json.loads(cfgp.read_text(encoding="utf-8")) if cfgp.exists() else {}
+        except Exception:                   # noqa: BLE001
+            c = {}
+        b = lambda v: "1" if v else "0"     # noqa: E731
+        c.update({
+            "iso": iso, "out": str(out), "keep_edition": ed, "folder": folder, "script": script, "shortcuts": shortcuts,
+            "autoapp": "", "tweaks_set": "1", "tweaks": ",".join(st.get("tweaks") or []), "ctx_set": "1", "ctx": ",".join(st.get("ctx") or []),
+            "appx_set": "1", "appx": ",".join(st.get("appx") or []), "ua_enable": "1", "ua_timezone": st.get("tz") or "SE Asia Standard Time",
+            "ua_edition": ed.replace("Windows 11 ", "").replace("Windows 10 ", ""), "ua_pcname": st.get("pcname") or "",
+            "ua_user": st.get("user") or "", "ua_pass": st.get("pass") or "", "ua_bypass_tpm": b(st.get("tpm", True)),
+            "ua_bypass_msa": b(st.get("msa", True)), "optimize": b(st.get("optimize", True)), "cleanup": b(st.get("cleanup", True))})
+        if FAKE:
+            j["text"] = "Chạy thử: đã ghi config.json cho Win11 Builder"
+            self._ciso_last = c
+            return {"text": f"Chạy thử: Win11 Builder {tag} sẽ build {out.name}" + (f" kèm {len(names)} phần mềm" if names else "") + ".",
+                    "out": str(out), "apps": names}
+        out_dir.mkdir(parents=True, exist_ok=True)
+        wd.mkdir(parents=True, exist_ok=True)
+        cfgp.write_text(json.dumps(c, ensure_ascii=False, indent=2), encoding="utf-8")
+        ctypes.windll.shell32.ShellExecuteW(None, "runas", str(exe), "--autobuild", str(wd), 1)
+        self._e.log(f"💿 Custom ISO: đã mở Win11 Builder {tag}, đọc ISO xong sẽ tự build → {out}", "ok")
+        return {"text": f"Đã mở Win11 Builder {tag}: đọc ISO xong tự build, ISO xuất ra {out}" +
+                        (f". Cài Win xong, Win AIO tự cài {len(names)} phần mềm ở lần đăng nhập đầu (cần mạng)." if names else "."),
+                "out": str(out), "apps": names}
 
     def ui_scale_save(self, v):
         """Bản TEST v6.3: lưu tỷ lệ cỡ nút (tab Cài phần mềm WIN) riêng cho từng máy (theo tên máy)."""
@@ -4435,7 +4563,7 @@ class Api:
              "restore_user", "zalo_backup", "zalo_restore", "browser_backup", "browser_restore", "sha256_file", "iso_download", "wg_upgrades", "wg_upgrade",
              "fix_sfc", "fix_dism", "fix_wu", "fix_store", "fix_printer", "fix_all", "win11_tidy", "font_install", "apps_export",
              "apps_import", "apps_check_update", "drv_wu_scan", "drv_wu_install", "bench_disk", "bench_cpu", "ventoy_install", "ventoy_copy", "preset_run",
-             "mac_list", "mac_download", "ios_download", "irst_get", "wifi_get", "w11b_run", "embed_install", "rufus_run", "tools3u_run", "itunes_run", "avl_run", "winpeavl_run", "anhdv_run", "macoffice_dl", "macusb_get",
+             "mac_list", "mac_download", "ios_download", "irst_get", "wifi_get", "w11b_run", "embed_install", "rufus_run", "tools3u_run", "itunes_run", "avl_run", "winpeavl_run", "anhdv_run", "ciso_editions", "ciso_build", "macoffice_dl", "macusb_get",
              "lic_key", "lic_cid", "crack_clear", "win_clear_key", "to_volume", "off_remove", "off_tune"}
 
     def set_upg_n(self, n):
@@ -4458,6 +4586,8 @@ class Api:
             return mgr.job_start(label, self._e.preset_run, *args)
         if name == "apps_check_update":
             return mgr.job_start(label, self._apps_check_update, *args)
+        if name == "ciso_build":
+            return mgr.job_start(label, self._ciso_build, *args)
         return mgr.job_start(label, getattr(self._mod(name), name), *args)
 
     def open_folder(self, p):
@@ -4574,7 +4704,7 @@ def page_html(token=""):
     css = (web / "style.css").read_text(encoding="utf-8")
     js = (web / "app.js").read_text(encoding="utf-8")
     html = html.replace('<link rel="stylesheet" href="style.css">', f"<style>{css}</style>")
-    for name in ("test.js", "mgr.js", "extra.js", "apple.js", "office.js"):
+    for name in ("test.js", "mgr.js", "extra.js", "apple.js", "office.js", "ciso.js"):
         html = html.replace(f'<script src="{name}"></script>', f"<script>{(web / name).read_text(encoding='utf-8')}</script>")
     html = html.replace('<script src="app.js"></script>', f"<script>window.__TOKEN={json.dumps(token)};</script><script>{js}</script>")
     if key is not None:

@@ -96,6 +96,7 @@ const PAGES = {
   macsoft: ["Cài phần mềm MAC", "Phần mềm cho máy Mac tải thẳng từ máy chủ chính chủ - tải về rồi chép sang Mac, hoặc chép link mở trên Mac"],
   mac: ["Kho bộ cài MAC", "Bộ cài macOS chính chủ Apple: Tahoe, Sequoia, Sonoma, Ventura... về tới Lion - tải thẳng từ máy chủ Apple · macUSB · Apple Configurator 2"],
   ios: ["Kho Firmware iOS", "3uTools · Firmware IPSW cho iPhone, iPad, iPod, Apple TV, Mac chip M - danh sách theo ipsw.me, tải từ máy chủ Apple"],
+  ciso: ["Custom ISO", "Tạo bộ cài Windows riêng: tuỳ chỉnh Windows · gỡ bloatware · tích hợp phần mềm từ tab Cài phần mềm WIN · build bằng Win11 Builder"],
   iso: ["Kho bộ cài WIN", "Tải ISO gốc Microsoft · Rufus · AVL Win Master · Win11 Builder · USB boot Ventoy · Driver IRST, Wi-Fi Intel · Kiểm tra SHA-256 file ISO"],
   history: ["Nhật ký", "Những gì tool đã cài / đã chạy"],
   settings: ["Cài đặt", "Thư mục tải, sao lưu danh sách nút"]};
@@ -143,6 +144,7 @@ function showPage(p) {
   if (p === "test") { loadBattery(); loadDisk(); renderSum(); }
   if (p === "manage") mgrShow();
   if (p === "iso") isoShow();
+  if (p === "ciso") cisoShow();
   if (p === "mac") macShow();
   if (p === "macsoft") macSoftShow();
   if (p === "ios") iosShow();

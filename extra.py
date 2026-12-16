@@ -1166,11 +1166,20 @@ def rufus_run(j):
 W11B = r"github:laocuumon1982-cpu/Win11-Builder|^Win11Builder\.exe$"
 
 
-W11B_ZIP = "Win11Builder_v1.16.zip"      # bản TEST: Win11 Builder nhúng sẵn trong tool (không lấy trên GitHub)
+W11B_ZIP = "Win11Builder_v1.17.zip"      # bản TEST: Win11 Builder nhúng sẵn trong tool (không lấy trên GitHub)
 
 
 def w11b_run(j):
     """Mở Win11 Builder bằng quyền Admin: lấy bản nhúng sẵn trong tool (không có thì tải bản mới nhất từ GitHub)."""
+    exe, d, tag = w11b_prepare(j)
+    if fake():
+        return {"text": f"Đã mở Win11 Builder {tag} (chạy thử)."}
+    ctypes.windll.shell32.ShellExecuteW(None, "runas", str(exe), None, str(d), 1)
+    return {"text": f"Đã mở Win11 Builder {tag} (quyền Admin) - lưu trong Data\\Tools\\Win11Builder."}
+
+
+def w11b_prepare(j):
+    """Giải nén / tải Win11 Builder vào Data\\Tools\\Win11Builder\\<bản>, trả (exe, thư mục, bản). Giữ config.json của bản cũ."""
     emb = _embed_file(W11B_ZIP)
     if emb.exists() or fake():
         url, tag = "", "v" + re.search(r"v([\d.]+)\.zip$", W11B_ZIP).group(1)
@@ -1178,8 +1187,9 @@ def w11b_run(j):
         j["pct"], j["text"] = -1, "Đang hỏi bản Win11 Builder mới nhất..."
         url, tag = H["gh"](W11B)
     if fake():
-        time.sleep(0.8)
-        return {"text": f"Đã mở Win11 Builder {tag} (chạy thử)."}
+        time.sleep(0.5)
+        d = Path(H["data"]) / "Tools" / "Win11Builder" / tag
+        return d / "Win11Builder.exe", d, tag
     root = data_dir("Tools", "Win11Builder")
     d = root / (re.sub(r"[^\w.-]", "_", tag) or "latest")
     exe = d / "Win11Builder.exe"
@@ -1198,8 +1208,48 @@ def w11b_run(j):
                 if (old / "config.json").exists() and not (d / "config.json").exists():
                     shutil.copy2(old / "config.json", d / "config.json")
                 shutil.rmtree(old, ignore_errors=True)
-    ctypes.windll.shell32.ShellExecuteW(None, "runas", str(exe), None, str(d), 1)
-    return {"text": f"Đã mở Win11 Builder {tag} (quyền Admin) - lưu trong Data\\Tools\\Win11Builder."}
+    return exe, d, tag
+
+
+# ================================================================ CUSTOM ISO (v6.7)
+# Giao diện 3 cột trong Win AIO (Tuỳ chỉnh Windows · Gỡ bloatware · Tích hợp phần mềm); phần build dùng Win11 Builder
+# (nhúng sẵn) chạy với --autobuild. Danh mục tuỳ chỉnh / bloatware / múi giờ lấy đúng theo Win11 Builder v1.17.
+CISO_CAT = {'tweaks': [{'key': 'netfx35', 'text': 'Bật .NET Framework 3.5 (SXS ISO)', 'info': 'Bật offline, lấy từ sources\\sxs của ISO. Phần mềm kế toán, phần mềm cũ hay cần.', 'def': False, 'w11': False}, {'key': 'netfx48', 'text': 'Bật .NET Framework 4.8 mở rộng (ASP.NET 4.8)', 'info': 'Bật thêm thành phần mở rộng của .NET 4.8 có sẵn trong ISO.', 'def': False, 'w11': False}, {'key': 'tzauto', 'text': 'Đồng bộ giờ (TimeZone Auto)', 'info': 'Tự đặt múi giờ và đồng bộ giờ Internet khi máy có mạng.', 'def': False, 'w11': False}, {'key': 'nowu', 'text': 'Tắt Windows Update tự động', 'info': 'Không tự tải/cài bản cập nhật. Vẫn cập nhật tay được trong Cài đặt.', 'def': False, 'w11': False}, {'key': 'hyperv', 'text': 'Bật Hyper-V', 'info': 'Máy ảo Hyper-V. Bản Home không có tính năng này.', 'def': False, 'w11': False}, {'key': 'nocortana', 'text': 'Tắt Cortana', 'info': '', 'def': False, 'w11': False}, {'key': 'nobing', 'text': 'Tắt Bing Search', 'info': 'Ô tìm kiếm Start chỉ tìm trong máy, không gợi ý web Bing.', 'def': False, 'w11': False}, {'key': 'clocksec', 'text': 'Hiện giây đồng hồ Taskbar', 'info': '', 'def': False, 'w11': False}, {'key': 'gpedit', 'text': 'Add Group Policy (gpedit.msc)', 'info': 'Thêm gpedit.msc cho bản Home (bản Pro trở lên đã có sẵn).', 'def': False, 'w11': False}, {'key': 'nohvci', 'text': 'Tắt Core Isolation (HVCI)', 'info': 'Tắt Memory Integrity: tăng hiệu năng game, chạy được driver cũ. Đổi lại giảm bảo mật.', 'def': False, 'w11': False}, {'key': 'tbtrans', 'text': 'Taskbar trong suốt', 'info': 'Bật hiệu ứng trong suốt và làm Taskbar trong hơn.', 'def': False, 'w11': True}, {'key': 'sharelan', 'text': 'Share Data LAN', 'info': 'Mở tường lửa Chia sẻ file và Khám phá mạng; cho vào thư mục chia sẻ không cần mật khẩu (máy cũ, NAS).', 'def': False, 'w11': False}, {'key': 'shareprint', 'text': 'Auto Share Printer', 'info': 'Mở tường lửa chia sẻ máy in, sửa lỗi kết nối máy in chia sẻ 0x0000011b / 0x00000709.', 'def': False, 'w11': False}, {'key': 'oldmenu', 'text': 'Chuột phải Win 10 (Win 11)', 'info': "Menu chuột phải kiểu cũ, đủ lệnh, không phải bấm 'Show more options'.", 'def': False, 'w11': True}, {'key': 'showhidden', 'text': 'Hiển thị file ẩn', 'info': '', 'def': False, 'w11': False}, {'key': 'desktopicons', 'text': 'This PC & Control Panel Desktop', 'info': '', 'def': False, 'w11': False}, {'key': 'nowidgets', 'text': 'Tắt Widgets Taskbar', 'info': '', 'def': False, 'w11': True}, {'key': 'ctxtools', 'text': 'Tiện ích chuột phải', 'info': 'Thêm lệnh vào menu chuột phải. Bấm "Chọn" để chọn lệnh.', 'def': False, 'w11': False}, {'key': 'nouac', 'text': 'Tắt UAC (Giảm YES/NO)', 'info': 'Mức Never notify: không hỏi Yes/No nữa, vẫn giữ UAC để app Store chạy được.', 'def': False, 'w11': False}, {'key': 'notelemetry', 'text': 'Tắt Telemetry & Apps nền', 'info': 'Giảm gửi dữ liệu chẩn đoán, chặn app Store chạy nền.', 'def': False, 'w11': False}, {'key': 'showext', 'text': 'Hiện đuôi tệp mở rộng', 'info': '', 'def': False, 'w11': False}, {'key': 'nofaststart', 'text': 'Tắt Fast Startup (Hiberboot)', 'info': 'Tránh lỗi driver và lỗi ổ NTFS khi cắm ổ sang máy khác.', 'def': False, 'w11': False}, {'key': 'longpath', 'text': 'Hỗ trợ đường dẫn dài (>260 ký tự)', 'info': '', 'def': False, 'w11': False}, {'key': 'numlock', 'text': 'Tự bật Num Lock khi khởi động', 'info': '', 'def': False, 'w11': False}, {'key': 'noedgefirst', 'text': 'Bỏ màn hình chào Microsoft Edge', 'info': '', 'def': False, 'w11': False}, {'key': 'visualfx', 'text': 'Hiệu ứng giao diện mượt nhất', 'info': "Chọn 'Hiển thị đẹp nhất' trong Performance Options.", 'def': False, 'w11': False}, {'key': 'nobitlocker', 'text': 'Tắt BitLocker tự mã hóa ổ đĩa', 'info': 'Win 11 24H2 tự bật mã hóa ổ — dễ mất dữ liệu nếu khách không có khóa khôi phục.', 'def': True, 'w11': False}, {'key': 'noads', 'text': 'Tắt quảng cáo và app gợi ý', 'info': 'Menu Start, Cài đặt, tự cài app quảng cáo, gợi ý trong Start.', 'def': True, 'w11': False}, {'key': 'hiperf', 'text': 'Chế độ nguồn High Performance', 'info': 'Áp dụng ở lần đăng nhập đầu.', 'def': False, 'w11': False}], 'ctx': [{'key': 'takeown', 'text': 'Take Ownership (lấy quyền file / thư mục)'}, {'key': 'cmdhere', 'text': 'Mở CMD tại đây (Admin)'}, {'key': 'pshere', 'text': 'Mở PowerShell tại đây (Admin)'}, {'key': 'copyto', 'text': 'Copy To Folder...'}, {'key': 'moveto', 'text': 'Move To Folder...'}, {'key': 'restartexp', 'text': 'Khởi động lại Explorer (chuột phải Desktop)'}], 'appx': [{'key': 'officehub', 'name': 'Microsoft 365 (Office Hub)', 'cat': 'office', 'safety': 'safe', 'pkg': 'Microsoft.MicrosoftOfficeHub'}, {'key': 'outlook', 'name': 'Outlook for Windows', 'cat': 'office', 'safety': 'opt', 'pkg': 'Microsoft.OutlookForWindows'}, {'key': 'todo', 'name': 'Microsoft To Do', 'cat': 'office', 'safety': 'opt', 'pkg': 'Microsoft.Todos'}, {'key': 'teams', 'name': 'Microsoft Teams', 'cat': 'office', 'safety': 'opt', 'pkg': 'MSTeams'}, {'key': 'stickynotes', 'name': 'Sticky Notes', 'cat': 'office', 'safety': 'keep', 'pkg': 'Microsoft.MicrosoftStickyNotes'}, {'key': 'clipchamp', 'name': 'Clipchamp', 'cat': 'media', 'safety': 'safe', 'pkg': 'Clipchamp.Clipchamp'}, {'key': 'photos', 'name': 'Microsoft Photos', 'cat': 'media', 'safety': 'keep', 'pkg': 'Microsoft.Windows.Photos'}, {'key': 'mediaplayer', 'name': 'Media Player', 'cat': 'media', 'safety': 'keep', 'pkg': 'Microsoft.ZuneMusic'}, {'key': 'moviestv', 'name': 'Phim & TV (Movies & TV)', 'cat': 'media', 'safety': 'safe', 'pkg': 'Microsoft.ZuneVideo'}, {'key': 'camera', 'name': 'Camera', 'cat': 'media', 'safety': 'keep', 'pkg': 'Microsoft.WindowsCamera'}, {'key': 'xbox', 'name': 'Xbox App', 'cat': 'game', 'safety': 'safe', 'pkg': 'Microsoft.GamingApp'}, {'key': 'gamebar', 'name': 'Xbox Game Bar', 'cat': 'game', 'safety': 'opt', 'pkg': 'Microsoft.XboxGamingOverlay'}, {'key': 'xboxid', 'name': 'Xbox Identity & TCUI', 'cat': 'game', 'safety': 'opt', 'pkg': 'Microsoft.XboxIdentityProvider'}, {'key': 'solitaire', 'name': 'Solitaire & Casual Games', 'cat': 'game', 'safety': 'safe', 'pkg': 'Microsoft.MicrosoftSolitaireCollection'}, {'key': 'bingsearch', 'name': 'Microsoft Bing', 'cat': 'suggest', 'safety': 'safe', 'pkg': 'Microsoft.BingSearch'}, {'key': 'news', 'name': 'Microsoft News', 'cat': 'suggest', 'safety': 'safe', 'pkg': 'Microsoft.BingNews'}, {'key': 'weather', 'name': 'MSN Weather', 'cat': 'suggest', 'safety': 'safe', 'pkg': 'Microsoft.BingWeather'}, {'key': 'gethelp', 'name': 'Get Help', 'cat': 'suggest', 'safety': 'safe', 'pkg': 'Microsoft.GetHelp'}, {'key': 'tips', 'name': 'Tips (Mẹo)', 'cat': 'suggest', 'safety': 'safe', 'pkg': 'Microsoft.Getstarted'}, {'key': 'feedback', 'name': 'Feedback Hub', 'cat': 'suggest', 'safety': 'safe', 'pkg': 'Microsoft.WindowsFeedbackHub'}, {'key': 'copilot', 'name': 'Copilot', 'cat': 'suggest', 'safety': 'opt', 'pkg': 'Microsoft.Copilot'}, {'key': 'powerautomate', 'name': 'Power Automate', 'cat': 'util', 'safety': 'safe', 'pkg': 'Microsoft.PowerAutomateDesktop'}, {'key': 'quickassist', 'name': 'Quick Assist', 'cat': 'util', 'safety': 'opt', 'pkg': 'MicrosoftCorporationII.QuickAssist'}, {'key': 'phonelink', 'name': 'Phone Link', 'cat': 'util', 'safety': 'opt', 'pkg': 'Microsoft.YourPhone'}, {'key': 'family', 'name': 'Microsoft Family', 'cat': 'util', 'safety': 'safe', 'pkg': 'MicrosoftCorporationII.MicrosoftFamily'}, {'key': 'devhome', 'name': 'Dev Home', 'cat': 'util', 'safety': 'safe', 'pkg': 'Microsoft.Windows.DevHome'}, {'key': 'maps', 'name': 'Bản đồ (Maps)', 'cat': 'util', 'safety': 'safe', 'pkg': 'Microsoft.WindowsMaps'}, {'key': 'people', 'name': 'People', 'cat': 'util', 'safety': 'safe', 'pkg': 'Microsoft.People'}, {'key': 'soundrec', 'name': 'Sound Recorder', 'cat': 'util', 'safety': 'keep', 'pkg': 'Microsoft.WindowsSoundRecorder'}, {'key': 'alarms', 'name': 'Đồng hồ (Alarms & Clock)', 'cat': 'util', 'safety': 'keep', 'pkg': 'Microsoft.WindowsAlarms'}, {'key': 'snipping', 'name': 'Snipping Tool', 'cat': 'util', 'safety': 'keep', 'pkg': 'Microsoft.ScreenSketch'}, {'key': 'paint', 'name': 'Paint', 'cat': 'util', 'safety': 'keep', 'pkg': 'Microsoft.Paint'}, {'key': 'mpeg2', 'name': 'MPEG-2 Video Extension', 'cat': 'system', 'safety': 'opt', 'pkg': 'Microsoft.MPEG2VideoExtension'}, {'key': 'rawimage', 'name': 'Raw Image Extension', 'cat': 'system', 'safety': 'keep', 'pkg': 'Microsoft.RawImageExtension'}, {'key': 'heif', 'name': 'HEIF Image Extensions', 'cat': 'system', 'safety': 'keep', 'pkg': 'Microsoft.HEIFImageExtension'}, {'key': 'vp9', 'name': 'VP9 Video Extensions', 'cat': 'system', 'safety': 'keep', 'pkg': 'Microsoft.VP9VideoExtensions'}, {'key': 'webp', 'name': 'WebP Image Extension', 'cat': 'system', 'safety': 'keep', 'pkg': 'Microsoft.WebpImageExtension'}], 'tz': [{'id': 'SE Asia Standard Time', 'name': '(UTC+07:00) Bangkok, Hà Nội, Jakarta'}, {'id': 'China Standard Time', 'name': '(UTC+08:00) Bắc Kinh, Hồng Kông'}, {'id': 'Singapore Standard Time', 'name': '(UTC+08:00) Singapore, Kuala Lumpur'}, {'id': 'Tokyo Standard Time', 'name': '(UTC+09:00) Tokyo, Osaka'}, {'id': 'UTC', 'name': '(UTC) Coordinated Universal Time'}, {'id': 'GMT Standard Time', 'name': '(UTC+00:00) London, Dublin'}, {'id': 'Eastern Standard Time', 'name': '(UTC-05:00) Eastern Time (US)'}, {'id': 'Pacific Standard Time', 'name': '(UTC-08:00) Pacific Time (US)'}]}
+
+
+def ciso_catalog():
+    return CISO_CAT
+
+
+def ciso_editions(j, iso):
+    """Đọc danh sách phiên bản Windows trong ISO (gắn ISO, đọc install.wim / install.esd, tháo ISO)."""
+    j["pct"], j["text"] = -1, "Đang đọc các phiên bản trong ISO..."
+    if fake():
+        time.sleep(0.6)
+        names = ["Windows 11 Home", "Windows 11 Home Single Language", "Windows 11 Education", "Windows 11 Pro",
+                 "Windows 11 Pro Education", "Windows 11 Pro for Workstations"]
+        return {"editions": [{"index": i + 1, "name": n} for i, n in enumerate(names)], "file": "install.wim"}
+    p = str(absp(iso))
+    if not Path(p).is_file():
+        raise RuntimeError("Không thấy file ISO: " + p)
+    q = p.replace("'", "''")
+    code, out = _ps(
+        f"$p='{q}'; $i=Get-DiskImage -ImagePath $p; $m=$false; "
+        "if(-not $i.Attached){ Mount-DiskImage -ImagePath $p | Out-Null; $m=$true; Start-Sleep 1 }; "
+        "try { $d=(Get-DiskImage -ImagePath $p | Get-Volume).DriveLetter; $f=\"$($d):\\sources\\install.wim\"; "
+        "if(-not (Test-Path $f)){ $f=\"$($d):\\sources\\install.esd\" }; "
+        "'FILE|' + (Split-Path $f -Leaf); Get-WindowsImage -ImagePath $f | ForEach-Object { \"$($_.ImageIndex)|$($_.ImageName)\" } } "
+        "finally { if($m){ Dismount-DiskImage -ImagePath $p | Out-Null } }", timeout=300)
+    eds, f = [], ""
+    for ln in (out or "").splitlines():
+        a, _, b = ln.strip().partition("|")
+        if a == "FILE":
+            f = b
+        elif a.isdigit() and b:
+            eds.append({"index": int(a), "name": b.strip()})
+    if not eds:
+        raise RuntimeError("Không đọc được phiên bản trong ISO (ISO phải có sources\\install.wim hoặc install.esd). " + (out or "")[-300:])
+    return {"editions": eds, "file": f}
 
 
 # ================================================================ FILE CÀI NHÚNG SẴN TRONG TOOL (bản TEST v6.0)
