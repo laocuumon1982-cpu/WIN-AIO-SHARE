@@ -1317,18 +1317,18 @@ def winpeavl_latest(slug="26h2"):
     r.raise_for_status()
     rel = [x for x in (r.json().get("releases") or []) if (x.get("slug") or "").lower() == slug]
     if not rel:
-        raise RuntimeError("Trang WinPE AVL chưa có bản " + slug.upper())
+        raise RuntimeError("Trang AVL WinPE chưa có bản " + slug.upper())
     x = rel[0]
     return x.get("version", ""), x["filename"], WINPEAVL_WEB + x.get("download_path", "/api/download/" + slug), \
         (x.get("sha256") or "").lower(), int(x.get("size_bytes") or 0)
 
 
 def winpeavl_run(j):
-    """Tải WinPE AVL 26H2 (x64) bản mới nhất vào Data\\ISO (kiểm tra sha256), xong mở thư mục chứa ISO."""
-    j["pct"], j["text"] = -1, "Đang hỏi bản WinPE AVL 26H2 mới nhất..."
+    """Tải AVL WinPE 26H2 (x64) bản mới nhất vào Data\\ISO (kiểm tra sha256), xong mở thư mục chứa ISO."""
+    j["pct"], j["text"] = -1, "Đang hỏi bản AVL WinPE 26H2 mới nhất..."
     if fake():
         time.sleep(0.8)
-        return {"text": "Đã tải WinPE AVL 26H2 v1.0.0.2 vào Data\\ISO (chạy thử).", "ver": "1.0.0.2"}
+        return {"text": "Đã tải AVL WinPE 26H2 v1.0.0.2 vào Data\\ISO (chạy thử).", "ver": "1.0.0.2"}
     ver, name, url, sha, size = winpeavl_latest("26h2")
     d = Path(H["data"]) / "ISO"
     d.mkdir(parents=True, exist_ok=True)
@@ -1348,7 +1348,7 @@ def winpeavl_run(j):
 
     if not ok(iso):
         import apple
-        apple.dl_files(j, [{"name": name, "url": url, "size": size}], d, f"WinPE AVL 26H2 v{ver}")
+        apple.dl_files(j, [{"name": name, "url": url, "size": size}], d, f"AVL WinPE 26H2 v{ver}")
         if not ok(iso):
             iso.unlink(missing_ok=True)
             raise RuntimeError("File ISO tải về bị lỗi (sai mã sha256) - bấm tải lại.")
@@ -1356,7 +1356,7 @@ def winpeavl_run(j):
             if old.name != name:
                 old.unlink(missing_ok=True)
     subprocess.Popen(["explorer", "/select,", str(iso)])
-    return {"text": f"Đã có WinPE AVL 26H2 v{ver} ({name}) trong Data\\ISO - bấm 🔌 Tạo USB Ventoy để chép vào USB.", "ver": ver}
+    return {"text": f"Đã có AVL WinPE 26H2 v{ver} ({name}) trong Data\\ISO (key: AVLWinPE20261210) - bấm 🔌 Tạo USB Ventoy để chép vào USB.", "ver": ver}
 
 
 # ================================================================ ANHDV BOOT TOOL (Kho bộ cài WIN) - v4.6

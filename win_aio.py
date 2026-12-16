@@ -37,7 +37,7 @@ import apple
 import officex
 
 APP_TITLE = "WIN AIO"
-APP_VERSION = "v6.4"
+APP_VERSION = "v6.5"
 REPO = "laocuumon1982-cpu/WIN-AIO-SHARE"                       # nơi phát hành bản mới (nút Cập nhật)
 EXE_NAME = "Win AIO by Duy Anh.exe"
 IS_WIN = os.name == "nt"
@@ -157,13 +157,15 @@ RUSTDESK = ("🦀", "RustDesk", r"github:rustdesk/rustdesk|^rustdesk-[\d.]+-x86_
             "RustDesk mã nguồn mở - bản x86_64 chạy được luôn, không bắt buộc cài")
 CITPDF_SRC = r"github:Cuongyd196/cit-pdf|Windows-x64-Portable\.exe$"
 CAPCUT_SRC = "winget:ByteDance.CapCut"
+QUETGIA = ("📱", "Hoàng Phát 360 - Tool so sánh giá", r"github:laocuumon1982-cpu/Quet-Gia-iPhone|^QuetGiaIPhone_v[\d.]+\.zip$", "",
+           "Quét Giá iPhone của Duy Anh - so giá iPhone với các shop khác (bản portable, luôn lấy bản mới nhất)")
 MCHAT = ("💬", "MChat", "winget:9NZ5W8JK40H1", "", "Zalo, Messenger, WhatsApp, Telegram\ntrong một app")
 PS_GROUP = "POWERSHELL"
 PS_BTNS = [("🔷", f"Lệnh PowerShell {i}", "ps:", "", "Bật Admin, bấm ✎ để đổi tên và nhập lệnh PowerShell") for i in range(1, 5)]
 POTPLAYER = ("▶️", "PotPlayer", "winget:Daum.PotPlayer", "", "Trình xem phim PotPlayer chính chủ (winget tự cài bản 64-bit)")
 IDM_DRIVE = ("⬇️", "Internet Download Manager", "https://drive.google.com/file/d/1HHXdoAPBMA6HdCqVFxvyqbsPpk5hiWLa/view", "",
              "Trình tải file IDM (Google Drive của Duy Anh) - tự tải về rồi mở")
-NSFW_ZIP = "NSFWImageStudio-v4.5.1-CAI-MOI.zip"
+NSFW_ZIP = "NSFWImageStudio-v4.8-CAI-MOI.zip"
 NSFW = ("🖼️", "NSFW Image Studio", "embed:" + NSFW_ZIP, "", "Tool tạo ảnh AI chạy GPU của Duy Anh - file cài nhúng sẵn trong tool, cần ~35 GB ổ trống")
 PICVIEW = ("🖼️", "PicView", "winget:Ruben2776.PicView", "", "Cài vào ổ C và tự đặt làm trình xem ảnh mặc định")
 FONT_PACK = "https://github.com/minhhaibuitt/Caiwindao/releases/download/Tonghop/fontchu.zip"     # bộ font đầy đủ (VNI, TCVN3, SVN...)
@@ -1467,6 +1469,19 @@ class Store:
                                     "WHERE UPPER(TRIM(name))=? AND TRIM(COALESCE(src,''))=''", (src, note, nm))
                 self.commit(persist=False)
             done.add("t63a")
+            self.cfg["migrated"] = sorted(done)
+            self.save_config(persist=False)
+        if "t65a" not in done:
+            # v6.5: NSFW Image Studio dùng file cài v4.8 nhúng trong tool; TIỆN ÍCH thêm Hoàng Phát 360 - Tool so sánh giá
+            with self.lock:
+                db = self.db
+                db.execute("UPDATE apps SET src=? WHERE src LIKE 'embed:NSFWImageStudio-%'", (NSFW[2],))
+                g = db.execute("SELECT id FROM groups WHERE UPPER(TRIM(name))=? ORDER BY id LIMIT 1", ("TIỆN ÍCH",)).fetchone()
+                if g and not db.execute("SELECT 1 FROM apps WHERE src=?", (QUETGIA[2],)).fetchone():
+                    n = db.execute("SELECT COALESCE(MAX(ord),-1)+1 FROM apps WHERE group_id=?", (g[0],)).fetchone()[0]
+                    db.execute("INSERT INTO apps(group_id, icon, name, src, args, note, ord) VALUES(?,?,?,?,?,?,?)", (g[0],) + QUETGIA + (n,))
+                self.commit(persist=False)
+            done.add("t65a")
             self.cfg["migrated"] = sorted(done)
             self.save_config(persist=False)
         if "layout510" not in done:

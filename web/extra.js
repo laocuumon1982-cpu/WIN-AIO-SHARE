@@ -186,8 +186,8 @@ function addVentoy() {
         <div class="bt4c"><span class="bchip free">✔ Miễn phí</span><span class="bchip">Portable</span></div><div class="bt4b"><button class="btn sm" id="rfWeb" title="rufus.ie">🌐</button><button class="btn red shine" id="rfGo">⬇ Tải &amp; mở</button></div></div>
       <div class="bt4t" style="--ac:#0e7490"><div class="bt4h"><span class="bt4i">🛠️</span><div><b>AVL Win Master</b><small>Cài Win sạch từ Win đang chạy, WinPE, nạp driver IRST / VMD, sao lưu Win</small></div></div>
         <div class="bt4c"><span class="bchip key" title="Cần KEY bản quyền của AVL Win Master để dùng đầy đủ chức năng (mua / nhận key ở trang chủ)">🔑 Cần KEY bản quyền</span><span class="bchip warn" title="Phân vùng Win được chọn để cài sẽ bị FORMAT - sao lưu dữ liệu trước">⚠ Format phân vùng cài</span></div><div class="bt4b"><button class="btn sm" id="avlWeb" title="avlwinmaster.badinh.academy">🌐</button><button class="btn red shine" id="avlGo">⬇ Tải &amp; mở</button></div></div>
-      <div class="bt4t" style="--ac:#0369a1"><div class="bt4h"><span class="bt4i">💿</span><div><b>WinPE AVL</b><small>WinPE cứu hộ Win 11 26H2 x64 · tải ISO mới nhất vào Data\\ISO, kiểm tra sha256</small></div></div>
-        <div class="bt4c"><span class="bchip">Windows 11 26H2 x64</span><span class="bchip">ISO ~1.4 GB</span></div><div class="bt4b"><button class="btn sm" id="wpaWeb" title="web.avlwinpe.workers.dev">🌐</button><button class="btn red shine" id="wpaGo">⬇ Tải 26H2</button></div></div>
+      <div class="bt4t" style="--ac:#0369a1"><div class="bt4h"><span class="bt4i">💿</span><div><b>AVL WinPE</b><small>WinPE cứu hộ Win 11 26H2 x64 · tải ISO mới nhất vào Data\\ISO, kiểm tra sha256</small></div></div>
+        <div class="bt4c"><span class="bchip key" id="wpaKey" title="Bấm để copy key">🔑 Key: AVLWinPE20261210</span><span class="bchip">ISO ~1.4 GB</span></div><div class="bt4b"><button class="btn sm" id="wpaWeb" title="web.avlwinpe.workers.dev">🌐</button><button class="btn red shine" id="wpaGo">⬇ Tải 26H2</button></div></div>
       <div class="bt4t" style="--ac:#7c3aed"><div class="bt4h"><span class="bt4i">🥾</span><div><b>Anhdv Boot</b><small>Tạo USB Boot / WinPE cứu hộ · lấy bản mới nhất từ máy chủ Anhdv, kiểm tra sha256</small></div></div>
         <div class="bt4c"><span class="bchip key" title="Cần KEY bản quyền (Premium) của Anhdv Boot để dùng đầy đủ chức năng (mua / gia hạn ở anhdvshop.com)">🔑 Cần KEY bản quyền</span><span class="bchip">Quyền Admin</span></div><div class="bt4b"><button class="btn sm" id="adbWeb" title="anhdvboot.com">🌐</button><button class="btn red shine" id="adbGo">⬇ Tải &amp; mở</button></div></div>
       <div class="bt4t" style="--ac:#0f62fe"><div class="bt4h"><span class="bt4i">🏗️</span><div><b>Win11 Builder</b><small>Thêm driver RST / Wi-Fi, autounattend, tweak, app chạy lần đầu vào ISO Windows · bản v1.16 nhúng sẵn trong tool</small></div></div>
@@ -204,7 +204,8 @@ function addVentoy() {
   $("rfWeb").onclick = () => api("open_url", "https://rufus.ie/vi/");
   $("avlGo").onclick = async () => { const r = await runJob("avl_run", "Tải & mở AVL Win Master", []); if (r.ok) toast(r.result.text); };
   $("avlWeb").onclick = () => api("open_url", "https://avlwinmaster.badinh.academy/");
-  $("wpaGo").onclick = async () => { const r = await runJob("winpeavl_run", "Tải WinPE AVL 26H2 (x64)", []); if (r.ok) toast(r.result.text); };
+  $("wpaGo").onclick = async () => { const r = await runJob("winpeavl_run", "Tải AVL WinPE 26H2 (x64)", []); if (r.ok) toast(r.result.text); };
+  $("wpaKey").onclick = () => { try { navigator.clipboard.writeText("AVLWinPE20261210"); } catch (e) { /* bỏ qua */ } toast("🔑 Đã copy key AVL WinPE: AVLWinPE20261210"); };
   $("wpaWeb").onclick = () => api("open_url", "https://web.avlwinpe.workers.dev/#downloads");
   $("adbGo").onclick = async () => { const r = await runJob("anhdv_run", "Tải & mở Anhdv Boot Tool", []); if (r.ok) toast(r.result.text); };
   $("adbWeb").onclick = () => api("open_url", "https://anhdvboot.com");

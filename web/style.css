@@ -1581,3 +1581,4 @@ body.admin .abtn .cols{display:none}
   .bt4h small{font-size:11px}
   .bt4c .bchip{font-size:10.5px}
 }
+#wpaKey{cursor:pointer;user-select:all}
