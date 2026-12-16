@@ -37,7 +37,7 @@ import apple
 import officex
 
 APP_TITLE = "WIN AIO"
-APP_VERSION = "v6.5"
+APP_VERSION = "v6.6"
 REPO = "laocuumon1982-cpu/WIN-AIO-SHARE"                       # nơi phát hành bản mới (nút Cập nhật)
 EXE_NAME = "Win AIO by Duy Anh.exe"
 IS_WIN = os.name == "nt"
@@ -157,7 +157,7 @@ RUSTDESK = ("🦀", "RustDesk", r"github:rustdesk/rustdesk|^rustdesk-[\d.]+-x86_
             "RustDesk mã nguồn mở - bản x86_64 chạy được luôn, không bắt buộc cài")
 CITPDF_SRC = r"github:Cuongyd196/cit-pdf|Windows-x64-Portable\.exe$"
 CAPCUT_SRC = "winget:ByteDance.CapCut"
-QUETGIA = ("📱", "Hoàng Phát 360 - Tool so sánh giá", r"github:laocuumon1982-cpu/Quet-Gia-iPhone|^QuetGiaIPhone_v[\d.]+\.zip$", "",
+QUETGIA = ("📱", "HP360 - Tool so sánh giá", r"github:laocuumon1982-cpu/Quet-Gia-iPhone|^QuetGiaIPhone_v[\d.]+\.zip$", "",
            "Quét Giá iPhone của Duy Anh - so giá iPhone với các shop khác (bản portable, luôn lấy bản mới nhất)")
 MCHAT = ("💬", "MChat", "winget:9NZ5W8JK40H1", "", "Zalo, Messenger, WhatsApp, Telegram\ntrong một app")
 PS_GROUP = "POWERSHELL"
@@ -1482,6 +1482,14 @@ class Store:
                     db.execute("INSERT INTO apps(group_id, icon, name, src, args, note, ord) VALUES(?,?,?,?,?,?,?)", (g[0],) + QUETGIA + (n,))
                 self.commit(persist=False)
             done.add("t65a")
+            self.cfg["migrated"] = sorted(done)
+            self.save_config(persist=False)
+        if "t66a" not in done:
+            # v6.6: đổi tên nút "Hoàng Phát 360 - Tool so sánh giá" -> "HP360 - Tool so sánh giá"
+            with self.lock:
+                self.db.execute("UPDATE apps SET name=? WHERE src=? OR name=?", (QUETGIA[1], QUETGIA[2], "Hoàng Phát 360 - Tool so sánh giá"))
+                self.commit(persist=False)
+            done.add("t66a")
             self.cfg["migrated"] = sorted(done)
             self.save_config(persist=False)
         if "layout510" not in done:
