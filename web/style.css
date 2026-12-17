@@ -1631,3 +1631,15 @@ body.admin .abtn .cols{display:none}
 .ci-form{display:flex;flex-direction:column;gap:10px}.ci-form>label:not(.ci-chk){display:flex;flex-direction:column;gap:4px;font-weight:700;font-size:13px}
 .ci-form small{font-weight:500;color:var(--muted)}.ci-form input:not([type=checkbox]){height:34px;border-radius:9px;border:1px solid var(--border);padding:0 10px;font:inherit}
 #pg-ciso.on{display:flex;flex-direction:column}
+/* v6.8: Custom ISO tự động */
+.ci-auto{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ci-tg{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:20px;border:1px solid var(--border);background:var(--card);font-size:12.5px;cursor:pointer;user-select:none;box-shadow:var(--shadow)}
+.ci-tg i{width:30px;height:17px;border-radius:20px;background:#cbd5e1;position:relative;flex:none;transition:.15s}
+.ci-tg i::after{content:"";position:absolute;left:2px;top:2px;width:13px;height:13px;border-radius:50%;background:#fff;transition:.15s}
+.ci-tg.on{border-color:#86efac;background:#f0fdf4}.ci-tg.on i{background:#16a34a}.ci-tg.on i::after{left:15px}
+.ci-tg.fixed{cursor:default;opacity:.92}
+.ci-hint{font-size:12px;color:var(--muted)}
+.ci-chips b.pre{background:#fffbeb;border-color:#fcd34d;color:#92400e}
+.ci-msg.build{color:#1d4ed8;font-weight:700}.ci-msg.done{color:#15803d;font-weight:800}.ci-msg.fail{color:#dc2626;font-weight:700}
+.ci-auto .sp{flex:1}
+.ci-msg{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

@@ -34,12 +34,19 @@ function cisoRender() {
   <div class="ci-top">
     <div class="ci-f ci-iso"><label>💿 ISO gốc</label><div class="ci-row">
       <input id="ciIso" placeholder="Tệp ISO Windows 10/11" value="${esc(S.iso || "")}" spellcheck="false">
-      <button class="btn blue" id="ciPick">📂 Chọn ISO</button><button class="btn ghostg" id="ciGet" title="Kho bộ cài WIN: tải ISO gốc Microsoft">⬇ Tải ISO</button>
-      <button class="btn ghosto" id="ciIrst" title="Kho Driver IRST / Wi-Fi Intel (tích hợp driver: dùng Win11 Builder)">✱ IRST</button></div></div>
+      <button class="btn blue" id="ciPick">📂 Chọn ISO</button><button class="btn ghostg" id="ciGet" title="Tự tải ISO Windows 11 mới nhất chính chủ Microsoft (gồm Home / Pro / Education) rồi chọn luôn">⬇ Tải ISO</button></div></div>
     <div class="ci-f"><label>🪟 Phiên bản</label><div class="ci-row"><select id="ciEd"></select><button class="btn sm" id="ciEdR" title="Đọc lại phiên bản trong ISO">↻</button></div></div>
     <div class="ci-f ci-sm"><label>🗜️ Kiểu nén</label><select id="ciOpt"><option value="1"${S.optimize ? " selected" : ""}>Tối ưu dung lượng</option><option value="0"${S.optimize ? "" : " selected"}>Nhanh (giữ nguyên)</option></select></div>
     <div class="ci-f"><label>🕒 Múi giờ</label><select id="ciTz">${tz}</select></div>
     <div class="ci-f ci-btn"><label>&nbsp;</label><button class="btn" id="ciSet">⚙ Thiết lập ISO</button></div>
+  </div>
+  <div class="ci-auto">
+    <span class="ci-tg${S.drivers ? " on" : ""}" id="ciDrv" title="Bấm để bật / tắt. Khi build tool tự tải bản mới nhất trên trang Intel (dùng lại bản đã tải trong 14 ngày) và thêm vào ISO: cài Win thấy ổ SSD chạy RAID/VMD, có Wi-Fi ngay.">
+      <i></i>🔧 Tự thêm driver <b>Intel RST</b> (Core đời 8 → Core Ultra 3) + <b>Wi-Fi Intel</b> mới nhất</span>
+    <span class="ci-tg${S.wifi_auto ? " on" : ""}" id="ciWifi" title="Bấm để bật / tắt. Lấy tên + mật khẩu Wi-Fi máy này đang dùng, cài Win xong máy tự kết nối (để Win AIO tự cài phần mềm).">
+      <i></i>📶 Tự kết nối Wi-Fi <b id="ciWifiN">đang dùng</b></span>
+    <span class="ci-tg on fixed" title="Win AIO + danh sách phần mềm đã chọn được đưa vào C:\WinAIO. Lần đăng nhập đầu tự mở, có mạng là tự cài."><i></i>📦 Tự cài phần mềm đã chọn ở lần đăng nhập đầu</span>
+    <span class="sp"></span><span class="ci-hint">Quy trình: ⬇ Tải ISO → chọn mục → 💿 Tạo Windows ISO. Mọi thứ còn lại tool tự làm.</span>
   </div>
   <div class="ci-cols">
     <div class="ci-col" style="--ac:#2563eb"><div class="ci-h"><b>🪟 TUỲ CHỈNH WINDOWS</b><span class="ci-n" id="ciTwN"></span><span class="sp"></span>
@@ -61,7 +68,8 @@ function cisoRender() {
     <span class="ci-msg" id="ciMsg"></span><span class="sp"></span>
     <button class="btn" id="ciW11" title="Mở Win11 Builder để thêm driver RST / Wi-Fi, gói KB, font, tiếng Việt...">🏗️ Mở Win11 Builder</button>
     <button class="btn red shine" id="ciGo">💿 Tạo Windows ISO</button></div>`;
-  ciEdFill(); ciTw(); ciBx(); ciSw(); ciBar(); ciWire();
+  ciEdFill(); ciTw(); ciBx(); ciSw(); ciBar(); ciWire(); ciRunShow(CI.run); ciPoll();
+  if (S.wifi_auto) ciWifiName();
   if (S.iso && !CIED.length && window.pywebview) ciReadEd(true);
 }
 
@@ -72,6 +80,7 @@ function ciEdFill() {
     const pro = CIED.find(e => /\bPro$/i.test(e.name)) || CIED[0]; S.edition = pro.name; ciSave();
   }
   el.innerHTML = CIED.map(e => `<option value="${esc(e.name)}"${e.name === S.edition ? " selected" : ""}>${e.index} · ${esc(e.name)}</option>`).join("");
+  ciBar();
 }
 async function ciReadEd(quiet) {
   const iso = CI.state.iso; if (!iso) return quiet ? null : toast("Hãy chọn file ISO trước", "err");
@@ -113,7 +122,9 @@ function ciSw() {
   const S = CI.state, sel = new Set(S.apps.map(Number)), q = ciFold(CIQ.sw), GR = ciApps();
   const all = GR.flatMap(g => g.apps);
   S.apps = S.apps.filter(i => all.some(a => a.id === Number(i)));        // bỏ nút đã xóa
-  $("ciSwC").innerHTML = `<b class="${CIQ.swG ? "" : "on"}" data-g="0">☰ Mọi nhóm ${all.length}</b>` +
+  const pre = (CI.presets || []).filter(p => (p.apps || []).length);
+  $("ciSwC").innerHTML = pre.map(p => `<b class="pre" data-p="${p.id}" title="Chọn nhanh theo Hồ sơ cài đặt: ${(p.apps || []).length} phần mềm">⭐ ${esc(p.name)}</b>`).join("") +
+    `<b class="${CIQ.swG ? "" : "on"}" data-g="0">☰ Mọi nhóm ${all.length}</b>` +
     GR.map(g => `<b class="${CIQ.swG === g.id ? "on" : ""}" data-g="${g.id}">${esc(g.name)} ${g.apps.filter(a => sel.has(a.id)).length ? `<i>${g.apps.filter(a => sel.has(a.id)).length}/</i>` : ""}${g.apps.length}</b>`).join("");
   const L = GR.filter(g => !CIQ.swG || g.id === CIQ.swG).flatMap(g => g.apps)
     .filter(a => (!q || ciFold(a.name + " " + (a.note || "")).includes(q)) && (!CIQ.swOn || sel.has(a.id)));
@@ -136,8 +147,9 @@ function ciWire() {
   const setIso = p => { if (p === S.iso && CIED.length) return; S.iso = p; $("ciIso").value = p; CIED = []; S.edition = ""; ciEdFill(); ciSave(); ciBar(); if (p) ciReadEd(); };
   $("ciPick").onclick = async () => { const p = await api("pick_file_abs"); if (p) setIso(p); else if (p === null && !window.pywebview) toast("Bản trình duyệt: hãy gõ đường dẫn ISO vào ô", "err"); };
   $("ciIso").onchange = () => setIso($("ciIso").value.trim().replace(/^"|"$/g, ""));
-  $("ciGet").onclick = () => showPage("iso");
-  $("ciIrst").onclick = () => { showPage("iso"); setTimeout(() => { const x = document.getElementById("irstBox") || document.querySelector("[id^=irst]"); if (x) x.scrollIntoView({behavior: "smooth"}); }, 300); };
+  $("ciGet").onclick = () => ciGetIso();
+  $("ciDrv").onclick = () => { S.drivers = !S.drivers; $("ciDrv").classList.toggle("on", S.drivers); ciSave(); };
+  $("ciWifi").onclick = () => { S.wifi_auto = !S.wifi_auto; $("ciWifi").classList.toggle("on", S.wifi_auto); ciSave(); if (S.wifi_auto) ciWifiName(); };
   $("ciEd").onchange = () => { S.edition = $("ciEd").value; ciSave(); ciBar(); };
   $("ciEdR").onclick = () => ciReadEd();
   $("ciOpt").onchange = () => { S.optimize = $("ciOpt").value === "1"; ciSave(); };
@@ -177,7 +189,16 @@ function ciWire() {
   // phần mềm
   $("ciSwQ").oninput = () => { CIQ.sw = $("ciSwQ").value; ciSw(); };
   $("ciSwSeg").onclick = e => { const b = e.target.closest("b"); if (b) { CIQ.swOn = b.dataset.v === "1"; ciSw(); } };
-  $("ciSwC").onclick = e => { const b = e.target.closest("b"); if (b) { CIQ.swG = Number(b.dataset.g); ciSw(); } };
+  $("ciSwC").onclick = e => {
+    const b = e.target.closest("b"); if (!b) return;
+    if (b.dataset.p) {                                  // hồ sơ cài đặt: chọn đúng các phần mềm trong hồ sơ
+      const p = CI.presets.find(x => String(x.id) === b.dataset.p), by = {};
+      ciApps().flatMap(g => g.apps).forEach(a => { const k = ciFold(a.name).trim(); if (!(k in by)) by[k] = a.id; });
+      S.apps = [...new Set((p.apps || []).map(n => typeof n === "number" ? n : by[ciFold(String(n)).trim()]).filter(i => i != null))];
+      CIQ.swOn = true; CIQ.swG = 0; ciSave(); ciSw();
+      return toast(`⭐ Đã chọn ${S.apps.length} phần mềm theo hồ sơ "${p.name}"`);
+    }
+    CIQ.swG = Number(b.dataset.g); ciSw(); };
   $("ciSwNone").onclick = () => { S.apps = []; ciSave(); ciSw(); };
   $("ciSwL").onclick = e => {
     const it = e.target.closest(".ci-app"); if (!it) return; e.preventDefault();
@@ -208,6 +229,9 @@ function ciSettings() {
       <label class="ci-chk"><input type="checkbox" id="csTpm"${S.tpm ? " checked" : ""}> Bỏ qua kiểm tra TPM / Secure Boot / RAM (cài được máy cũ)</label>
       <label class="ci-chk"><input type="checkbox" id="csMsa"${S.msa ? " checked" : ""}> Bỏ qua tài khoản Microsoft, không bắt có mạng khi cài</label>
       <label class="ci-chk"><input type="checkbox" id="csClean"${S.cleanup ? " checked" : ""}> Dọn bản cập nhật cũ trong ISO (cleanup-image) cho nhẹ hơn</label>
+      <label class="ci-chk"><input type="checkbox" id="csOpen"${S.open_done !== false ? " checked" : ""}> Build xong tự mở thư mục chứa ISO</label>
+      <label>Ngôn ngữ ISO khi bấm ⬇ Tải ISO <small>(Microsoft không có bản tiếng Việt; muốn giao diện tiếng Việt thì thêm gói ngôn ngữ trong Win11 Builder)</small>
+        <select id="csLang">${(CI.langs || ["English"]).map(l => `<option${l === (S.lang || "English") ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
       <label>Thư mục lưu ISO xuất <small>(trống = ${esc(CI.out_default)}; cần ổ NTFS trống ~3 lần dung lượng ISO)</small>
         <div class="ci-row"><input id="csOut" value="${esc(S.out_dir || "")}" placeholder="${esc(CI.out_default)}"><button class="btn sm" id="csOutP">📂</button></div></label>
       <div class="hint">Wi-Fi tự kết nối, driver RST / Wi-Fi, gói KB, font, tiếng Việt: bấm <b>🏗️ Mở Win11 Builder</b> để thiết lập (tool tự nhớ cho các lần build sau).</div></div>`,
@@ -215,23 +239,54 @@ function ciSettings() {
       const pc = c.q("#csPc").value.trim();
       if (pc && (!/^[A-Za-z0-9-]{1,15}$/.test(pc) || /^\d+$/.test(pc))) { toast("Tên máy chỉ gồm chữ không dấu, số, dấu '-', tối đa 15 ký tự, không toàn số", "err"); return false; }
       Object.assign(S, {pcname: pc, user: c.q("#csUser").value.trim(), pass: c.q("#csPass").value, tpm: c.q("#csTpm").checked, msa: c.q("#csMsa").checked,
-        cleanup: c.q("#csClean").checked, out_dir: c.q("#csOut").value.trim()});
+        cleanup: c.q("#csClean").checked, out_dir: c.q("#csOut").value.trim(), open_done: c.q("#csOpen").checked, lang: c.q("#csLang").value});
       ciSave(); toast("✓ Đã lưu thiết lập ISO"); }}],
     onOpen: c => { c.q("#csOutP").onclick = async () => { const p = await api("pick_folder_abs"); if (p) c.q("#csOut").value = p; }; }});
 }
 
 async function ciGo() {
   const S = CI.state;
-  if (!S.iso) return toast("Hãy chọn file ISO Windows gốc", "err");
+  if (!S.iso && !(await ciGetIso(true))) return;
+  if (!S.edition && CI.state.iso) await ciReadEd(true);
   if (!S.edition) return toast("Hãy chọn phiên bản Windows (bấm ↻ để đọc ISO)", "err");
   const names = ciApps().flatMap(g => g.apps).filter(a => S.apps.map(Number).includes(a.id)).map(a => a.name);
   const ok = await confirmBox("💿 Tạo Windows ISO", `Phiên bản: ${S.edition}\n${S.tweaks.length} tùy chỉnh · gỡ ${S.appx.length} app · ` +
-    `${names.length} phần mềm${names.length ? " (Win AIO tự cài ở lần đăng nhập đầu, cần mạng)" : ""}.\n\n` +
+    `${names.length} phần mềm${names.length ? " (Win AIO tự cài ở lần đăng nhập đầu, cần mạng)" : ""}.\n` +
+    (S.drivers ? "Tự thêm driver Intel RST + Wi-Fi bản mới nhất.\n" : "") + (S.wifi_auto ? `Tự kết nối Wi-Fi ${$("ciWifiN") ? $("ciWifiN").textContent : ""}.\n` : "") + "\n" +
     "Win11 Builder (nhúng sẵn) sẽ mở bằng quyền Admin, đọc ISO xong tự build. Theo dõi tiến độ trong cửa sổ Win11 Builder.", "💿 Tạo ISO", false);
   if (!ok) return;
   clearTimeout(ciTimer); await api("ciso_save", S);
   $("ciMsg").textContent = "Đang chuẩn bị...";
   const r = await runJob("ciso_build", "Custom ISO", [S]);
-  $("ciMsg").textContent = r.ok ? "✔ Đã mở Win11 Builder" : "";
-  if (r.ok) doneBox("💿 Custom ISO", r.result);
+  if (r.ok) { doneBox("💿 Custom ISO", r.result); const R = await api("ciso_status"); CI.run = R; ciRunShow(R); } else $("ciMsg").textContent = "";
+}
+
+async function ciGetIso(thenBuild) {
+  const S = CI.state, lang = S.lang || "English";
+  const ok = await confirmBox("⬇ Tải ISO Windows 11", `Tải ISO Windows 11 bản mới nhất chính chủ Microsoft (gồm Home / Pro / Education), ngôn ngữ ${lang}, khoảng 7 GB, vào Data\\ISO.\n` +
+    "Tải dở thì lần sau bấm lại sẽ tải tiếp. Đổi ngôn ngữ trong ⚙ Thiết lập ISO." + (thenBuild ? "\n\nTải xong tool tự đọc ISO, chọn bản Pro rồi build luôn." : ""), "⬇ Tải ISO", false);
+  if (!ok) return false;
+  const r = await runJob("ciso_get_iso", "Tải ISO Windows 11 mới nhất", [lang]);
+  if (!r.ok) return false;
+  S.iso = r.result.path; S.edition = ""; CIED = []; $("ciIso").value = S.iso; ciEdFill(); ciBar();
+  toast("✔ " + r.result.text);
+  await ciReadEd(true);
+  return true;
+}
+async function ciWifiName() {
+  try { const w = await api("ciso_wifi"); if ($("ciWifiN")) $("ciWifiN").textContent = w && w.ssid ? `"${w.ssid}"` : "(máy này chưa nối Wi-Fi)"; } catch (e) { /* bỏ qua */ }
+}
+function ciRunShow(R) {
+  const el = $("ciMsg"); if (!el || !R) return;
+  const m = R.phase === "build" ? `⏳ ${R.text} · ${Math.max(0, Math.round((Date.now() / 1000 - R.t0) / 60))} phút` : R.text;
+  el.textContent = m; el.className = "ci-msg " + (R.phase || "");
+}
+let ciPollT = 0;
+function ciPoll() {
+  clearInterval(ciPollT);
+  ciPollT = setInterval(async () => {
+    if (!$("cisowrap") || !document.getElementById("pg-ciso").classList.contains("on")) return;
+    const R = await api("ciso_status"); CI.run = R; ciRunShow(R);
+    if (R && R.phase !== "build" && !R.seen) { R.seen = 1; if (R.phase === "done") toast(R.text); }
+  }, 3000);
 }

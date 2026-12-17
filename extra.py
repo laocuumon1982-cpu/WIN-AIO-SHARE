@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import re
+import tempfile
 import shutil
 import subprocess
 import threading
@@ -1215,6 +1216,69 @@ def w11b_prepare(j):
 # Giao diện 3 cột trong Win AIO (Tuỳ chỉnh Windows · Gỡ bloatware · Tích hợp phần mềm); phần build dùng Win11 Builder
 # (nhúng sẵn) chạy với --autobuild. Danh mục tuỳ chỉnh / bloatware / múi giờ lấy đúng theo Win11 Builder v1.17.
 CISO_CAT = {'tweaks': [{'key': 'netfx35', 'text': 'Bật .NET Framework 3.5 (SXS ISO)', 'info': 'Bật offline, lấy từ sources\\sxs của ISO. Phần mềm kế toán, phần mềm cũ hay cần.', 'def': False, 'w11': False}, {'key': 'netfx48', 'text': 'Bật .NET Framework 4.8 mở rộng (ASP.NET 4.8)', 'info': 'Bật thêm thành phần mở rộng của .NET 4.8 có sẵn trong ISO.', 'def': False, 'w11': False}, {'key': 'tzauto', 'text': 'Đồng bộ giờ (TimeZone Auto)', 'info': 'Tự đặt múi giờ và đồng bộ giờ Internet khi máy có mạng.', 'def': False, 'w11': False}, {'key': 'nowu', 'text': 'Tắt Windows Update tự động', 'info': 'Không tự tải/cài bản cập nhật. Vẫn cập nhật tay được trong Cài đặt.', 'def': False, 'w11': False}, {'key': 'hyperv', 'text': 'Bật Hyper-V', 'info': 'Máy ảo Hyper-V. Bản Home không có tính năng này.', 'def': False, 'w11': False}, {'key': 'nocortana', 'text': 'Tắt Cortana', 'info': '', 'def': False, 'w11': False}, {'key': 'nobing', 'text': 'Tắt Bing Search', 'info': 'Ô tìm kiếm Start chỉ tìm trong máy, không gợi ý web Bing.', 'def': False, 'w11': False}, {'key': 'clocksec', 'text': 'Hiện giây đồng hồ Taskbar', 'info': '', 'def': False, 'w11': False}, {'key': 'gpedit', 'text': 'Add Group Policy (gpedit.msc)', 'info': 'Thêm gpedit.msc cho bản Home (bản Pro trở lên đã có sẵn).', 'def': False, 'w11': False}, {'key': 'nohvci', 'text': 'Tắt Core Isolation (HVCI)', 'info': 'Tắt Memory Integrity: tăng hiệu năng game, chạy được driver cũ. Đổi lại giảm bảo mật.', 'def': False, 'w11': False}, {'key': 'tbtrans', 'text': 'Taskbar trong suốt', 'info': 'Bật hiệu ứng trong suốt và làm Taskbar trong hơn.', 'def': False, 'w11': True}, {'key': 'sharelan', 'text': 'Share Data LAN', 'info': 'Mở tường lửa Chia sẻ file và Khám phá mạng; cho vào thư mục chia sẻ không cần mật khẩu (máy cũ, NAS).', 'def': False, 'w11': False}, {'key': 'shareprint', 'text': 'Auto Share Printer', 'info': 'Mở tường lửa chia sẻ máy in, sửa lỗi kết nối máy in chia sẻ 0x0000011b / 0x00000709.', 'def': False, 'w11': False}, {'key': 'oldmenu', 'text': 'Chuột phải Win 10 (Win 11)', 'info': "Menu chuột phải kiểu cũ, đủ lệnh, không phải bấm 'Show more options'.", 'def': False, 'w11': True}, {'key': 'showhidden', 'text': 'Hiển thị file ẩn', 'info': '', 'def': False, 'w11': False}, {'key': 'desktopicons', 'text': 'This PC & Control Panel Desktop', 'info': '', 'def': False, 'w11': False}, {'key': 'nowidgets', 'text': 'Tắt Widgets Taskbar', 'info': '', 'def': False, 'w11': True}, {'key': 'ctxtools', 'text': 'Tiện ích chuột phải', 'info': 'Thêm lệnh vào menu chuột phải. Bấm "Chọn" để chọn lệnh.', 'def': False, 'w11': False}, {'key': 'nouac', 'text': 'Tắt UAC (Giảm YES/NO)', 'info': 'Mức Never notify: không hỏi Yes/No nữa, vẫn giữ UAC để app Store chạy được.', 'def': False, 'w11': False}, {'key': 'notelemetry', 'text': 'Tắt Telemetry & Apps nền', 'info': 'Giảm gửi dữ liệu chẩn đoán, chặn app Store chạy nền.', 'def': False, 'w11': False}, {'key': 'showext', 'text': 'Hiện đuôi tệp mở rộng', 'info': '', 'def': False, 'w11': False}, {'key': 'nofaststart', 'text': 'Tắt Fast Startup (Hiberboot)', 'info': 'Tránh lỗi driver và lỗi ổ NTFS khi cắm ổ sang máy khác.', 'def': False, 'w11': False}, {'key': 'longpath', 'text': 'Hỗ trợ đường dẫn dài (>260 ký tự)', 'info': '', 'def': False, 'w11': False}, {'key': 'numlock', 'text': 'Tự bật Num Lock khi khởi động', 'info': '', 'def': False, 'w11': False}, {'key': 'noedgefirst', 'text': 'Bỏ màn hình chào Microsoft Edge', 'info': '', 'def': False, 'w11': False}, {'key': 'visualfx', 'text': 'Hiệu ứng giao diện mượt nhất', 'info': "Chọn 'Hiển thị đẹp nhất' trong Performance Options.", 'def': False, 'w11': False}, {'key': 'nobitlocker', 'text': 'Tắt BitLocker tự mã hóa ổ đĩa', 'info': 'Win 11 24H2 tự bật mã hóa ổ — dễ mất dữ liệu nếu khách không có khóa khôi phục.', 'def': True, 'w11': False}, {'key': 'noads', 'text': 'Tắt quảng cáo và app gợi ý', 'info': 'Menu Start, Cài đặt, tự cài app quảng cáo, gợi ý trong Start.', 'def': True, 'w11': False}, {'key': 'hiperf', 'text': 'Chế độ nguồn High Performance', 'info': 'Áp dụng ở lần đăng nhập đầu.', 'def': False, 'w11': False}], 'ctx': [{'key': 'takeown', 'text': 'Take Ownership (lấy quyền file / thư mục)'}, {'key': 'cmdhere', 'text': 'Mở CMD tại đây (Admin)'}, {'key': 'pshere', 'text': 'Mở PowerShell tại đây (Admin)'}, {'key': 'copyto', 'text': 'Copy To Folder...'}, {'key': 'moveto', 'text': 'Move To Folder...'}, {'key': 'restartexp', 'text': 'Khởi động lại Explorer (chuột phải Desktop)'}], 'appx': [{'key': 'officehub', 'name': 'Microsoft 365 (Office Hub)', 'cat': 'office', 'safety': 'safe', 'pkg': 'Microsoft.MicrosoftOfficeHub'}, {'key': 'outlook', 'name': 'Outlook for Windows', 'cat': 'office', 'safety': 'opt', 'pkg': 'Microsoft.OutlookForWindows'}, {'key': 'todo', 'name': 'Microsoft To Do', 'cat': 'office', 'safety': 'opt', 'pkg': 'Microsoft.Todos'}, {'key': 'teams', 'name': 'Microsoft Teams', 'cat': 'office', 'safety': 'opt', 'pkg': 'MSTeams'}, {'key': 'stickynotes', 'name': 'Sticky Notes', 'cat': 'office', 'safety': 'keep', 'pkg': 'Microsoft.MicrosoftStickyNotes'}, {'key': 'clipchamp', 'name': 'Clipchamp', 'cat': 'media', 'safety': 'safe', 'pkg': 'Clipchamp.Clipchamp'}, {'key': 'photos', 'name': 'Microsoft Photos', 'cat': 'media', 'safety': 'keep', 'pkg': 'Microsoft.Windows.Photos'}, {'key': 'mediaplayer', 'name': 'Media Player', 'cat': 'media', 'safety': 'keep', 'pkg': 'Microsoft.ZuneMusic'}, {'key': 'moviestv', 'name': 'Phim & TV (Movies & TV)', 'cat': 'media', 'safety': 'safe', 'pkg': 'Microsoft.ZuneVideo'}, {'key': 'camera', 'name': 'Camera', 'cat': 'media', 'safety': 'keep', 'pkg': 'Microsoft.WindowsCamera'}, {'key': 'xbox', 'name': 'Xbox App', 'cat': 'game', 'safety': 'safe', 'pkg': 'Microsoft.GamingApp'}, {'key': 'gamebar', 'name': 'Xbox Game Bar', 'cat': 'game', 'safety': 'opt', 'pkg': 'Microsoft.XboxGamingOverlay'}, {'key': 'xboxid', 'name': 'Xbox Identity & TCUI', 'cat': 'game', 'safety': 'opt', 'pkg': 'Microsoft.XboxIdentityProvider'}, {'key': 'solitaire', 'name': 'Solitaire & Casual Games', 'cat': 'game', 'safety': 'safe', 'pkg': 'Microsoft.MicrosoftSolitaireCollection'}, {'key': 'bingsearch', 'name': 'Microsoft Bing', 'cat': 'suggest', 'safety': 'safe', 'pkg': 'Microsoft.BingSearch'}, {'key': 'news', 'name': 'Microsoft News', 'cat': 'suggest', 'safety': 'safe', 'pkg': 'Microsoft.BingNews'}, {'key': 'weather', 'name': 'MSN Weather', 'cat': 'suggest', 'safety': 'safe', 'pkg': 'Microsoft.BingWeather'}, {'key': 'gethelp', 'name': 'Get Help', 'cat': 'suggest', 'safety': 'safe', 'pkg': 'Microsoft.GetHelp'}, {'key': 'tips', 'name': 'Tips (Mẹo)', 'cat': 'suggest', 'safety': 'safe', 'pkg': 'Microsoft.Getstarted'}, {'key': 'feedback', 'name': 'Feedback Hub', 'cat': 'suggest', 'safety': 'safe', 'pkg': 'Microsoft.WindowsFeedbackHub'}, {'key': 'copilot', 'name': 'Copilot', 'cat': 'suggest', 'safety': 'opt', 'pkg': 'Microsoft.Copilot'}, {'key': 'powerautomate', 'name': 'Power Automate', 'cat': 'util', 'safety': 'safe', 'pkg': 'Microsoft.PowerAutomateDesktop'}, {'key': 'quickassist', 'name': 'Quick Assist', 'cat': 'util', 'safety': 'opt', 'pkg': 'MicrosoftCorporationII.QuickAssist'}, {'key': 'phonelink', 'name': 'Phone Link', 'cat': 'util', 'safety': 'opt', 'pkg': 'Microsoft.YourPhone'}, {'key': 'family', 'name': 'Microsoft Family', 'cat': 'util', 'safety': 'safe', 'pkg': 'MicrosoftCorporationII.MicrosoftFamily'}, {'key': 'devhome', 'name': 'Dev Home', 'cat': 'util', 'safety': 'safe', 'pkg': 'Microsoft.Windows.DevHome'}, {'key': 'maps', 'name': 'Bản đồ (Maps)', 'cat': 'util', 'safety': 'safe', 'pkg': 'Microsoft.WindowsMaps'}, {'key': 'people', 'name': 'People', 'cat': 'util', 'safety': 'safe', 'pkg': 'Microsoft.People'}, {'key': 'soundrec', 'name': 'Sound Recorder', 'cat': 'util', 'safety': 'keep', 'pkg': 'Microsoft.WindowsSoundRecorder'}, {'key': 'alarms', 'name': 'Đồng hồ (Alarms & Clock)', 'cat': 'util', 'safety': 'keep', 'pkg': 'Microsoft.WindowsAlarms'}, {'key': 'snipping', 'name': 'Snipping Tool', 'cat': 'util', 'safety': 'keep', 'pkg': 'Microsoft.ScreenSketch'}, {'key': 'paint', 'name': 'Paint', 'cat': 'util', 'safety': 'keep', 'pkg': 'Microsoft.Paint'}, {'key': 'mpeg2', 'name': 'MPEG-2 Video Extension', 'cat': 'system', 'safety': 'opt', 'pkg': 'Microsoft.MPEG2VideoExtension'}, {'key': 'rawimage', 'name': 'Raw Image Extension', 'cat': 'system', 'safety': 'keep', 'pkg': 'Microsoft.RawImageExtension'}, {'key': 'heif', 'name': 'HEIF Image Extensions', 'cat': 'system', 'safety': 'keep', 'pkg': 'Microsoft.HEIFImageExtension'}, {'key': 'vp9', 'name': 'VP9 Video Extensions', 'cat': 'system', 'safety': 'keep', 'pkg': 'Microsoft.VP9VideoExtensions'}, {'key': 'webp', 'name': 'WebP Image Extension', 'cat': 'system', 'safety': 'keep', 'pkg': 'Microsoft.WebpImageExtension'}], 'tz': [{'id': 'SE Asia Standard Time', 'name': '(UTC+07:00) Bangkok, Hà Nội, Jakarta'}, {'id': 'China Standard Time', 'name': '(UTC+08:00) Bắc Kinh, Hồng Kông'}, {'id': 'Singapore Standard Time', 'name': '(UTC+08:00) Singapore, Kuala Lumpur'}, {'id': 'Tokyo Standard Time', 'name': '(UTC+09:00) Tokyo, Osaka'}, {'id': 'UTC', 'name': '(UTC) Coordinated Universal Time'}, {'id': 'GMT Standard Time', 'name': '(UTC+00:00) London, Dublin'}, {'id': 'Eastern Standard Time', 'name': '(UTC-05:00) Eastern Time (US)'}, {'id': 'Pacific Standard Time', 'name': '(UTC-08:00) Pacific Time (US)'}]}
+
+
+def _fresh(p, days=14):
+    return p.exists() and p.stat().st_size > 1_000_000 and time.time() - p.stat().st_mtime < days * 86400
+
+
+def ciso_drivers(j):
+    """Custom ISO: tải sẵn driver Intel RST (4 đời) + Wi-Fi Intel bản mới nhất (dùng lại bản đã tải trong 14 ngày).
+    Trả {"rst": {key: SetupRST.exe}, "wifi": zip, "text": ...} để Win11 Builder tự giải nén và thêm vào ISO."""
+    if fake():
+        time.sleep(0.6)
+        d = Path(H["data"]) / "Driver"
+        return {"rst": {x["key"]: str(d / ("RST_" + x["key"]) / "SetupRST.exe") for x in IRST},
+                "wifi": str(d / "WiFi" / WIFI["fb"].rsplit("/", 1)[-1]), "text": "RST " + ", ".join(x["ver"] for x in IRST) + " · Wi-Fi " + WIFI["ver"]}
+    import apple
+    rst, vers = {}, []
+    for n, it in enumerate(IRST):
+        d = data_dir("Driver", "RST_" + it["key"])
+        f = d / "SetupRST.exe"
+        if not _fresh(f):
+            j["pct"], j["text"] = -1, f"Driver Intel RST {it['gen']}: hỏi trang Intel bản mới nhất..."
+            url, ver, _ = _intel_link(it["page"], "rst", it["fb"])
+            f.unlink(missing_ok=True)
+            apple.dl_files(j, [{"name": "SetupRST.exe", "url": url, "size": 0}], d, f"Intel RST {ver or it['ver']} ({n + 1}/{len(IRST)})")
+            (d / "version.txt").write_text(ver or it["ver"], encoding="utf-8")
+        rst[it["key"]] = str(f)
+        vf = d / "version.txt"
+        vers.append(vf.read_text(encoding="utf-8").strip() if vf.exists() else it["ver"])
+    d = data_dir("Driver", "WiFi")
+    zs = sorted(d.glob("*.zip"), key=lambda x: x.stat().st_mtime, reverse=True)
+    if zs and _fresh(zs[0]):
+        wz = zs[0]
+    else:
+        j["pct"], j["text"] = -1, "Driver Wi-Fi Intel: hỏi trang Intel bản mới nhất..."
+        url, ver, _ = _intel_link(WIFI["page"], "wifi", WIFI["fb"])
+        wz = Path(apple.dl_files(j, [{"name": url.rsplit("/", 1)[-1], "url": url, "size": 0}], d, "Intel Wi-Fi " + (ver or WIFI["ver"]))["path"])
+        for old in zs:
+            if old != wz:
+                old.unlink(missing_ok=True)
+    wv = re.search(r"(\d+\.\d+\.\d+)", wz.name)
+    return {"rst": rst, "wifi": str(wz), "text": "RST " + ", ".join(vers) + " · Wi-Fi " + (wv.group(1) if wv else WIFI["ver"])}
+
+
+def wifi_current():
+    """Wi-Fi máy này đang kết nối: (ssid, mật khẩu, kiểu bảo mật cho autounattend) - xuất profile ra XML (không phụ thuộc ngôn ngữ Windows)."""
+    if fake():
+        return {"ssid": "HoangPhat360_5G", "pass": "matkhau123", "sec": "WPA2PSK"}
+    code, out = H["run"](["netsh", "wlan", "show", "interfaces"], timeout=20)
+    m = re.search(r"^\s*SSID\s*:\s*(.+?)\s*$", out or "", re.M)
+    if not m:
+        return {"ssid": "", "pass": "", "sec": "", "err": "Máy này không kết nối Wi-Fi."}
+    ssid = m.group(1)
+    tmp = Path(tempfile.mkdtemp(prefix="wifi_"))
+    try:
+        H["run"](["netsh", "wlan", "export", "profile", f"name={ssid}", "key=clear", f"folder={tmp}"], timeout=20)
+        xs = list(tmp.glob("*.xml"))
+        x = xs[0].read_text(encoding="utf-8", errors="ignore") if xs else ""
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    auth = (re.search(r"<authentication>([^<]+)</authentication>", x) or [None, ""])[1]
+    key = (re.search(r"<keyMaterial>([^<]+)</keyMaterial>", x) or [None, ""])[1]
+    sec = "open" if auth.lower() == "open" else ("WPA3SAE" if "WPA3" in auth.upper() else "WPA2PSK")
+    return {"ssid": ssid, "pass": key, "sec": sec}
 
 
 def ciso_catalog():

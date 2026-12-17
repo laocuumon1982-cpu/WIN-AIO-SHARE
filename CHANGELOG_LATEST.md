@@ -1,9 +1,10 @@
-# Win AIO by Duy Anh v6.7
+# Win AIO by Duy Anh v6.8
 
-- Tab mới **🛠️ Custom ISO** (dưới Kho bộ cài WIN): tạo bộ cài Windows riêng với giao diện 3 cột
-  - **Tuỳ chỉnh Windows** (29 mục: .NET 3.5, tắt BitLocker tự mã hóa, chuột phải kiểu Win 10, tiện ích chuột phải, tắt quảng cáo, Num Lock...)
-  - **Gỡ bloatware** (37 app, nhãn An toàn / Nên giữ / Tùy chọn, lọc theo nhóm)
-  - **Tích hợp phần mềm** chọn từ tab Cài phần mềm WIN: Win AIO được đưa vào `C:\WinAIO` trong bộ cài, lần đăng nhập đầu tự mở, chờ có mạng rồi cài các phần mềm đã chọn.
-  - Chọn ISO, phiên bản (tự đọc từ ISO), kiểu nén, múi giờ, Thiết lập ISO (tên máy, tài khoản, mật khẩu, bỏ TPM / tài khoản Microsoft, nơi lưu ISO).
-  - Bấm **💿 Tạo Windows ISO**: Win11 Builder nhúng sẵn mở bằng quyền Admin, đọc ISO xong tự build.
-- Win11 Builder nhúng sẵn lên **v1.17**: thêm chế độ `--autobuild` và chỉ giữ 1 phiên bản Windows đã chọn.
+Custom ISO tự động hơn - quy trình chỉ còn: ⬇ Tải ISO → chọn mục → 💿 Tạo Windows ISO.
+
+- **⬇ Tải ISO**: tự tải ISO Windows 11 bản mới nhất chính chủ Microsoft (gồm Home / Pro / Education), tải dở thì tải tiếp, tải xong tự đọc ISO và chọn bản **Pro**. Bấm Tạo Windows ISO khi chưa có ISO cũng tự tải rồi build luôn.
+- **Tự thêm driver Intel RST** (Core đời 8 → Core Ultra Series 3) **+ Wi-Fi Intel** bản mới nhất vào ISO - bật sẵn, không cần chọn gì (dùng lại bản đã tải trong 14 ngày).
+- **Tự kết nối Wi-Fi** đang dùng trên máy này sau khi cài Win (để Win AIO tự cài phần mềm ngay).
+- Chọn nhanh phần mềm theo **Hồ sơ cài đặt** (⭐ Máy văn phòng, Máy kế toán, Máy game...).
+- Kiểm tra ổ đĩa còn đủ chỗ trước khi build; theo dõi Win11 Builder build xong → báo trong Nhật ký + thanh dưới, tự mở thư mục chứa ISO.
+- Thiết lập ISO: chọn ngôn ngữ ISO khi tải, bật/tắt tự mở thư mục khi xong.
