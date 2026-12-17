@@ -37,7 +37,7 @@ import apple
 import officex
 
 APP_TITLE = "WIN AIO"
-APP_VERSION = "v6.8"
+APP_VERSION = "v6.9"
 REPO = "laocuumon1982-cpu/WIN-AIO-SHARE"                       # nơi phát hành bản mới (nút Cập nhật)
 EXE_NAME = "Win AIO by Duy Anh.exe"
 IS_WIN = os.name == "nt"
@@ -3565,10 +3565,27 @@ class Api:
         if not f.exists():
             return
         try:
-            names = json.loads(f.read_text(encoding="utf-8")).get("apps") or []
+            d = json.loads(f.read_text(encoding="utf-8"))
         except Exception:                   # noqa: BLE001
             return
-        self._e.log(f"💿 Custom ISO: chờ có mạng để cài {len(names)} phần mềm đã chọn khi làm ISO...", "dim")
+        names, offline = d.get("apps") or [], {norm_name(n) for n in d.get("offline") or []}
+        try:
+            f.rename(f.with_name("autorun.done.json"))
+        except OSError:
+            pass
+        time.sleep(3)
+        apps = {}
+        for g in self._s.groups():
+            for a in g["apps"]:
+                apps.setdefault(norm_name(a["name"]), a)
+        local = [apps[norm_name(n)]["id"] for n in names if norm_name(n) in apps and norm_name(n) in offline]
+        net = [apps[norm_name(n)]["id"] for n in names if norm_name(n) in apps and norm_name(n) not in offline]
+        if local:                            # bộ cài đã có sẵn trong ISO: cài ngay, không cần mạng
+            self._e.log(f"💿 Custom ISO: cài {len(local)} phần mềm có sẵn bộ cài trong máy (không cần mạng).", "ok")
+            self._e.enqueue(local)
+        if not net:
+            return
+        self._e.log(f"💿 Custom ISO: chờ có mạng để cài {len(net)} phần mềm còn lại...", "dim")
         import requests
         for _ in range(180):                 # chờ mạng tối đa ~15 phút
             try:
@@ -3576,19 +3593,8 @@ class Api:
                 break
             except Exception:               # noqa: BLE001
                 time.sleep(5)
-        time.sleep(3)
-        apps = {}
-        for g in self._s.groups():
-            for a in g["apps"]:
-                apps.setdefault(norm_name(a["name"]), a)
-        ids = [apps[norm_name(n)]["id"] for n in names if norm_name(n) in apps]
-        try:
-            f.rename(f.with_name("autorun.done.json"))
-        except OSError:
-            pass
-        if ids:
-            self._e.log(f"💿 Custom ISO: bắt đầu cài {len(ids)} phần mềm.", "ok")
-            self._e.enqueue(ids)
+        self._e.log(f"💿 Custom ISO: bắt đầu cài {len(net)} phần mềm qua mạng.", "ok")
+        self._e.enqueue(net)
 
     def _need_admin(self):
         if not self._admin:
@@ -3604,7 +3610,7 @@ class Api:
                 "tweaks": ["nobitlocker", "noads", "showext", "nofaststart", "oldmenu", "numlock", "noedgefirst"],
                 "ctx": ["takeown", "cmdhere", "pshere", "copyto", "moveto", "restartexp"],
                 "appx": None, "apps": [], "pcname": "", "user": "Admin", "pass": "", "tpm": True, "msa": True, "out_dir": "",
-                "drivers": True, "wifi_auto": True, "lang": "English", "open_done": True}
+                "drivers": True, "wifi_auto": True, "lang": "English", "open_done": True, "offline": False}
 
     def ciso_info(self):
         st = dict(self.CISO_DEF)
@@ -3630,6 +3636,98 @@ class Api:
         self._s.cfg["custom_iso"] = cur
         self._s.save_config()
         return r
+
+    # ---- v6.9: tải sẵn bộ cài phần mềm vào ISO (cài Win xong không cần mạng)
+    SILENT = {"msi": "/qn /norestart", "wix": "/qn /norestart", "nullsoft": "/S", "inno": "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-",
+              "burn": "/quiet /norestart"}
+
+    def _wg_offline(self, pkg, dest):
+        """winget download: lấy file cài + manifest (biết tham số cài im lặng). Trả (file, tham số) hoặc (None, lỗi)."""
+        tmp = dest / ("_wg_" + re.sub(r"[^A-Za-z0-9.]+", "_", pkg))
+        shutil.rmtree(tmp, ignore_errors=True)
+        tmp.mkdir(parents=True, exist_ok=True)
+        code, out = run_hidden(["winget", "download", "--id", pkg, "-e", "--source", "winget", "-d", str(tmp), "--scope", "machine",
+                                "--accept-source-agreements", "--accept-package-agreements", "--disable-interactivity"], timeout=1800)
+        if code != 0 or not any(f.suffix.lower() != ".yaml" for f in tmp.iterdir()):
+            code, out = run_hidden(["winget", "download", "--id", pkg, "-e", "--source", "winget", "-d", str(tmp),
+                                    "--accept-source-agreements", "--accept-package-agreements", "--disable-interactivity"], timeout=1800)
+        files = [f for f in tmp.iterdir() if f.is_file() and f.suffix.lower() != ".yaml"]
+        if not files:
+            shutil.rmtree(tmp, ignore_errors=True)
+            return None, " ".join((out or "").split())[-160:] or f"mã {code}"
+        f = max(files, key=lambda x: x.stat().st_size)
+        if f.suffix.lower() in (".msix", ".msixbundle", ".appx", ".appxbundle"):
+            shutil.rmtree(tmp, ignore_errors=True)
+            return None, "gói MSIX (cài qua mạng)"
+        y = "\n".join(x.read_text(encoding="utf-8", errors="ignore") for x in tmp.glob("*.yaml"))
+        sw = re.search(r"^\s*Silent:\s*(.+?)\s*$", y, re.M) or re.search(r"^\s*SilentWithProgress:\s*(.+?)\s*$", y, re.M)
+        typ = (re.search(r"^\s*(?:Nested)?InstallerType:\s*(\w+)", y, re.M) or [None, ""])[1].lower()
+        args = sw.group(1).strip("'\"") if sw else self.SILENT.get("msi" if f.suffix.lower() == ".msi" else typ, "")
+        final = dest / f"{pkg}_{f.name}" if not f.name.lower().startswith(pkg.split(".")[-1].lower()) else dest / f.name
+        if final.exists():
+            final.unlink()
+        shutil.move(str(f), final)
+        shutil.rmtree(tmp, ignore_errors=True)
+        return final, args
+
+    def _ciso_offline(self, j, apps, pkg):
+        """Tải bộ cài các phần mềm đã chọn vào C:\\WinAIO\\Data\\Downloads trong ISO, sửa nguồn nút (bản trong ISO) thành file đó.
+        Nút không tải sẵn được (app Store, lệnh, Office...) giữ nguyên -> cài qua mạng như cũ."""
+        e = self._e
+        if e.cur or e.queue:
+            raise RuntimeError("Đang cài phần mềm trong tab Cài phần mềm WIN - đợi cài xong rồi build ISO.")
+        dest = pkg / "Data" / "Downloads"
+        dest.mkdir(parents=True, exist_ok=True)
+        import sqlite3
+        db = sqlite3.connect(str(pkg / "Data" / "winaio.db"))
+        ok, skip, tot = [], [], 0
+        try:
+            for n, a in enumerate(apps, 1):
+                src, kind = fix_src(a["src"]).strip(), src_kind(fix_src(a["src"]))
+                j["pct"], j["text"] = int((n - 1) * 100 / max(1, len(apps))), f"Tải sẵn bộ cài {n}/{len(apps)}: {a['name']}..."
+                f, args = None, a.get("args") or ""
+                try:
+                    if FAKE:
+                        time.sleep(0.3)
+                        if kind in ("web", "github", "winget") and not (kind == "winget" and wg_source(src[7:]) == "msstore"):
+                            f = dest / (re.sub(r"[^\w.-]+", "_", a["name"]) + "_setup.exe")
+                            f.write_bytes(b"MZ" + b"0" * 1024)
+                        else:
+                            skip.append(f"{a['name']} (cài qua mạng)")
+                            continue
+                    elif kind == "winget" and wg_source(src[7:].strip()) == "winget":
+                        f, args = self._wg_offline(src[7:].strip(), dest)
+                        if f is None:
+                            skip.append(f"{a['name']} ({args})")
+                            continue
+                    elif kind in ("web", "github"):
+                        url = src
+                        if kind == "github":
+                            url, _tag = resolve_github(src)
+                        e.cur = {"id": -1, "name": a["name"], "phase": "", "pct": 0}
+                        try:
+                            p = e._download(url)
+                        finally:
+                            e.cur = None
+                        if not isinstance(p, Path) or not p.exists():
+                            skip.append(f"{a['name']} (link là trang web, cài qua mạng)")
+                            continue
+                        f = dest / f"{a['id']}_{p.name}"          # thêm mã nút: 2 phần mềm cùng tên file setup.exe không đè nhau
+                        shutil.copy2(p, f)
+                    else:
+                        skip.append(f"{a['name']} (cài qua mạng)" if kind in ("winget",) else f"{a['name']} (giữ nguyên)")
+                        continue
+                    tot += f.stat().st_size
+                    db.execute("UPDATE apps SET src=?, args=? WHERE id=?", ("Data\\Downloads\\" + f.name, args, a["id"]))
+                    ok.append(a["name"])
+                except Exception as ex:     # noqa: BLE001
+                    skip.append(f"{a['name']} ({str(ex)[:80]})")
+            db.commit()
+        finally:
+            db.close()
+        self._e.log(f"💿 Custom ISO: đã tải sẵn {len(ok)} bộ cài ({tot / 1e9:.2f} GB) vào ISO" +
+                    (f"; cài qua mạng: {', '.join(skip)}" if skip else ""), "ok" if ok else "warn")
+        return {"ok": ok, "skip": skip, "size": tot}
 
     def _ciso_watch(self, h, out, wd):
         """Chờ Win11 Builder build xong (tiến trình thoát) -> báo kết quả trong Nhật ký + thanh dưới tab Custom ISO."""
@@ -3679,6 +3777,7 @@ class Api:
             if a and (a.get("src") or "").strip():
                 names.append(a["name"])
         folder = script = shortcuts = ""
+        off = {}
         if names:
             j["text"] = f"Đóng gói Win AIO + {len(names)} phần mềm vào C:\\WinAIO..."
             root = Path(DATA) / "CustomISO"
@@ -3699,8 +3798,11 @@ class Api:
                 dst = sqlite3.connect(str(pkg / "Data" / "winaio.db"))
                 self._s.db.backup(dst)
                 dst.close()
+            off = {}
+            if st.get("offline"):
+                off = self._ciso_offline(j, [by_id[int(i)] for i in st.get("apps") or [] if int(i) in by_id], pkg)
             (pkg / "Data" / "autorun.json").write_text(json.dumps(
-                {"apps": names, "from": APP_VERSION, "time": time.strftime("%Y-%m-%d %H:%M")}, ensure_ascii=False, indent=1), encoding="utf-8")
+                {"apps": names, "offline": off.get("ok", []), "from": APP_VERSION, "time": time.strftime("%Y-%m-%d %H:%M")}, ensure_ascii=False, indent=1), encoding="utf-8")
             script_p = root / "WinAIO_LanDau.cmd"
             script_p.write_text("@echo off\r\nrem Win AIO > Custom ISO: lan dang nhap dau mo Win AIO de tu cai phan mem da chon\r\n"
                                 f'start "" "C:\\WinAIO\\{EXE_NAME}" --autorun\r\n', encoding="ascii")
@@ -3748,7 +3850,7 @@ class Api:
             c.update({"ua_wifi_ssid": wifi["ssid"], "ua_wifi_pass": wifi.get("pass", ""), "ua_wifi_sec": wifi.get("sec") or "WPA2PSK"})
         elif st.get("wifi_auto", True):
             c.update({"ua_wifi_ssid": "", "ua_wifi_pass": ""})
-        extra_txt = (f" · driver {drv['text']}" if drv.get("wifi") else "") + (f" · Wi-Fi {wifi['ssid']}" if wifi.get("ssid") else "")
+        extra_txt = (f" · tải sẵn {len(off['ok'])} bộ cài" if names and off.get("ok") else "") + (f" · driver {drv['text']}" if drv.get("wifi") else "") + (f" · Wi-Fi {wifi['ssid']}" if wifi.get("ssid") else "")
         self._ciso_run = {"phase": "build", "ok": None, "out": str(out), "t0": time.time(),
                           "text": f"Win11 Builder đang build {out.name}{extra_txt}"}
         if FAKE:
@@ -3764,7 +3866,9 @@ class Api:
         threading.Thread(target=self._ciso_watch, args=(h, out, wd), daemon=True).start()
         self._e.log(f"💿 Custom ISO: đã mở Win11 Builder {tag}, đọc ISO xong sẽ tự build → {out}{extra_txt}", "ok")
         return {"text": f"Đã mở Win11 Builder {tag}: đọc ISO xong tự build, ISO xuất ra {out}" +
-                        (f". Cài Win xong, Win AIO tự cài {len(names)} phần mềm ở lần đăng nhập đầu (cần mạng)." if names else "."),
+                        (f". Cài Win xong, Win AIO tự cài {len(names)} phần mềm ở lần đăng nhập đầu" +
+                         (f" ({len(off['ok'])} bộ cài có sẵn trong ISO, không cần mạng" + (f"; {len(off['skip'])} cài qua mạng)" if off.get('skip') else ")")
+                          if off.get("ok") else " (cần mạng)") + "." if names else "."),
                 "out": str(out), "apps": names}
 
     def ui_scale_save(self, v):

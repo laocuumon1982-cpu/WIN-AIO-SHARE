@@ -23,7 +23,7 @@ async function cisoShow() {
 
 function ciSave() { clearTimeout(ciTimer); ciTimer = setTimeout(() => api("ciso_save", CI.state), 400); }
 function ciApps() {            // phần mềm có nguồn tải trong tab Cài phần mềm WIN, theo nhóm
-  return G.map(g => ({id: g.id, name: g.name, apps: (g.apps || []).filter(a => (a.src || "").trim() && !/^(ps|cmd|open):/i.test(a.src.trim()))}))
+  return G.map(g => ({id: g.id, name: g.name, apps: (g.apps || []).filter(a => (a.src || "").trim() && !/^(ps|cmd|open|office):/i.test(a.src.trim()))}))
           .filter(g => g.apps.length);
 }
 
@@ -45,7 +45,9 @@ function cisoRender() {
       <i></i>🔧 Tự thêm driver <b>Intel RST</b> (Core đời 8 → Core Ultra 3) + <b>Wi-Fi Intel</b> mới nhất</span>
     <span class="ci-tg${S.wifi_auto ? " on" : ""}" id="ciWifi" title="Bấm để bật / tắt. Lấy tên + mật khẩu Wi-Fi máy này đang dùng, cài Win xong máy tự kết nối (để Win AIO tự cài phần mềm).">
       <i></i>📶 Tự kết nối Wi-Fi <b id="ciWifiN">đang dùng</b></span>
-    <span class="ci-tg on fixed" title="Win AIO + danh sách phần mềm đã chọn được đưa vào C:\WinAIO. Lần đăng nhập đầu tự mở, có mạng là tự cài."><i></i>📦 Tự cài phần mềm đã chọn ở lần đăng nhập đầu</span>
+    <span class="ci-tg on fixed" title="Win AIO + danh sách phần mềm đã chọn được đưa vào C:\\WinAIO. Lần đăng nhập đầu tự mở và tự cài."><i></i>📦 Tự cài phần mềm đã chọn ở lần đăng nhập đầu</span>
+    <span class="ci-tg${S.offline ? " on" : ""}" id="ciOff" title="Bấm để bật / tắt. Lúc build tải sẵn bộ cài các phần mềm đã chọn vào ISO (winget, GitHub, Google Drive, link tải...): cài Win xong không cần mạng vẫn cài được. App Microsoft Store và lệnh vẫn cài qua mạng. ISO nặng thêm đúng bằng dung lượng các bộ cài.">
+      <i></i>📥 Tải sẵn bộ cài vào ISO <b>(không cần mạng)</b></span>
     <span class="sp"></span><span class="ci-hint">Quy trình: ⬇ Tải ISO → chọn mục → 💿 Tạo Windows ISO. Mọi thứ còn lại tool tự làm.</span>
   </div>
   <div class="ci-cols">
@@ -149,6 +151,7 @@ function ciWire() {
   $("ciIso").onchange = () => setIso($("ciIso").value.trim().replace(/^"|"$/g, ""));
   $("ciGet").onclick = () => ciGetIso();
   $("ciDrv").onclick = () => { S.drivers = !S.drivers; $("ciDrv").classList.toggle("on", S.drivers); ciSave(); };
+  $("ciOff").onclick = () => { S.offline = !S.offline; $("ciOff").classList.toggle("on", S.offline); ciSave(); };
   $("ciWifi").onclick = () => { S.wifi_auto = !S.wifi_auto; $("ciWifi").classList.toggle("on", S.wifi_auto); ciSave(); if (S.wifi_auto) ciWifiName(); };
   $("ciEd").onchange = () => { S.edition = $("ciEd").value; ciSave(); ciBar(); };
   $("ciEdR").onclick = () => ciReadEd();
@@ -251,7 +254,7 @@ async function ciGo() {
   if (!S.edition) return toast("Hãy chọn phiên bản Windows (bấm ↻ để đọc ISO)", "err");
   const names = ciApps().flatMap(g => g.apps).filter(a => S.apps.map(Number).includes(a.id)).map(a => a.name);
   const ok = await confirmBox("💿 Tạo Windows ISO", `Phiên bản: ${S.edition}\n${S.tweaks.length} tùy chỉnh · gỡ ${S.appx.length} app · ` +
-    `${names.length} phần mềm${names.length ? " (Win AIO tự cài ở lần đăng nhập đầu, cần mạng)" : ""}.\n` +
+    `${names.length} phần mềm${names.length ? (S.offline ? " (tải sẵn bộ cài vào ISO, cài Win xong không cần mạng)" : " (Win AIO tự cài ở lần đăng nhập đầu, cần mạng)") : ""}.\n` +
     (S.drivers ? "Tự thêm driver Intel RST + Wi-Fi bản mới nhất.\n" : "") + (S.wifi_auto ? `Tự kết nối Wi-Fi ${$("ciWifiN") ? $("ciWifiN").textContent : ""}.\n` : "") + "\n" +
     "Win11 Builder (nhúng sẵn) sẽ mở bằng quyền Admin, đọc ISO xong tự build. Theo dõi tiến độ trong cửa sổ Win11 Builder.", "💿 Tạo ISO", false);
   if (!ok) return;
