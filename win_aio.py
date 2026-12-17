@@ -35,9 +35,10 @@ import mgr
 import extra
 import apple
 import officex
+import fileown
 
 APP_TITLE = "WIN AIO"
-APP_VERSION = "v6.9"
+APP_VERSION = "v7.0"
 REPO = "laocuumon1982-cpu/WIN-AIO-SHARE"                       # nơi phát hành bản mới (nút Cập nhật)
 EXE_NAME = "Win AIO by Duy Anh.exe"
 IS_WIN = os.name == "nt"
@@ -3622,6 +3623,33 @@ class Api:
                 "presets": [{"id": p["id"], "name": p["name"], "apps": p.get("apps") or []} for p in self._s.preset_list()],
                 "run": getattr(self, "_ciso_run", None)}
 
+    # ---- v7.0: Chiếm quyền file / app đang giữ file · Máy chạy nổi model AI nào (llmfit)
+    def tk_info(self, paths):
+        r = fileown.info(paths or [])
+        fileown.lockers_cache["last"] = r["lockers"]
+        return r
+
+    def tk_kill(self, pids):
+        return fileown.kill(pids or [])
+
+    def tk_ctx(self, on=None):
+        """Mục "Take Ownership" trong menu chuột phải: on=None -> chỉ đọc trạng thái."""
+        if FAKE:
+            self._tkctx = getattr(self, "_tkctx", False) if on is None else bool(on)
+            return self._tkctx
+        if on is not None:
+            code, out = ps(ctx_ps(["own"], add=bool(on)), timeout=60)
+            self._e.log(out.strip() or ("Đã thêm" if on else "Đã gỡ") + " Take Ownership", "ok" if code == 0 else "err")
+        import winreg
+        try:
+            winreg.CloseKey(winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Classes\*\shell\WinAIO.TakeOwn"))
+            return True
+        except OSError:
+            return False
+
+    def llm_open(self, mode="tui"):
+        return fileown.llm_open(mode)
+
     def ciso_status(self):
         return getattr(self, "_ciso_run", None)
 
@@ -4755,7 +4783,7 @@ class Api:
              "restore_user", "zalo_backup", "zalo_restore", "browser_backup", "browser_restore", "sha256_file", "iso_download", "wg_upgrades", "wg_upgrade",
              "fix_sfc", "fix_dism", "fix_wu", "fix_store", "fix_printer", "fix_all", "win11_tidy", "font_install", "apps_export",
              "apps_import", "apps_check_update", "drv_wu_scan", "drv_wu_install", "bench_disk", "bench_cpu", "ventoy_install", "ventoy_copy", "preset_run",
-             "mac_list", "mac_download", "ios_download", "irst_get", "wifi_get", "w11b_run", "embed_install", "rufus_run", "tools3u_run", "itunes_run", "avl_run", "winpeavl_run", "anhdv_run", "ciso_editions", "ciso_build", "ciso_get_iso", "macoffice_dl", "macusb_get",
+             "mac_list", "mac_download", "ios_download", "irst_get", "wifi_get", "w11b_run", "embed_install", "rufus_run", "tools3u_run", "itunes_run", "avl_run", "winpeavl_run", "anhdv_run", "ciso_editions", "ciso_build", "ciso_get_iso", "tk_take", "tk_reset", "tk_delete", "llm_scan", "macoffice_dl", "macusb_get",
              "lic_key", "lic_cid", "crack_clear", "win_clear_key", "to_volume", "off_remove", "off_tune"}
 
     def set_upg_n(self, n):
@@ -4780,6 +4808,9 @@ class Api:
             return mgr.job_start(label, self._apps_check_update, *args)
         if name == "ciso_build":
             return mgr.job_start(label, self._ciso_build, *args)
+        if name in ("tk_take", "tk_reset", "tk_delete", "llm_scan"):
+            fn = {"tk_take": fileown.take, "tk_reset": fileown.reset, "tk_delete": fileown.delete, "llm_scan": fileown.llm_scan}[name]
+            return mgr.job_start(label, fn, *args)
         if name == "ciso_get_iso":
             return mgr.job_start(label, self._ciso_get_iso, *args)
         return mgr.job_start(label, getattr(self._mod(name), name), *args)
@@ -4843,6 +4874,17 @@ class Api:
         r = self._dialog("file")
         return str(mgr.absp(r)) if r else r
 
+    def tk_pick(self, kind="file"):
+        """Chọn nhiều file (hoặc 1 thư mục) cho mục Chiếm quyền - trả đường dẫn đầy đủ."""
+        if not self._app or not self._app.win:
+            return []
+        import webview
+        if kind == "folder":
+            r = self._app.win.create_file_dialog(webview.FOLDER_DIALOG)
+        else:
+            r = self._app.win.create_file_dialog(webview.OPEN_DIALOG, allow_multiple=True)
+        return [str(Path(x)) for x in (r or [])]
+
     def pick_folder_abs(self):
         r = self._dialog("folder")
         return str(mgr.absp(r)) if r else r
@@ -4898,7 +4940,7 @@ def page_html(token=""):
     css = (web / "style.css").read_text(encoding="utf-8")
     js = (web / "app.js").read_text(encoding="utf-8")
     html = html.replace('<link rel="stylesheet" href="style.css">', f"<style>{css}</style>")
-    for name in ("test.js", "mgr.js", "extra.js", "apple.js", "office.js", "ciso.js"):
+    for name in ("test.js", "mgr.js", "extra.js", "apple.js", "office.js", "ciso.js", "fileown.js"):
         html = html.replace(f'<script src="{name}"></script>', f"<script>{(web / name).read_text(encoding='utf-8')}</script>")
     html = html.replace('<script src="app.js"></script>', f"<script>window.__TOKEN={json.dumps(token)};</script><script>{js}</script>")
     if key is not None:
@@ -5011,6 +5053,7 @@ class App:
                                          maximized=self.st.cfg.get("start_maximized", True) or sw < 1280, **kw)
         self.win.events.resized += lambda w, h: self.st.cfg.setdefault("window", {}).update(width=w, height=h)
         self.win.events.closing += self._on_close
+        self.win.events.loaded += self._bind_drop
         if selftest:
             threading.Thread(target=self._selftest, daemon=True).start()
         icon = RES / "icon.ico"
@@ -5018,6 +5061,25 @@ class App:
             webview.start(icon=str(icon) if icon.exists() else None)
         except TypeError:
             webview.start()
+
+    def _bind_drop(self, *_):
+        """v7.0: kéo file / thư mục từ Explorer thả vào tool -> lấy đường dẫn đầy đủ (pywebviewFullPath), chuyển cho giao diện."""
+        if getattr(self, "_drop_ok", False):
+            return
+        try:
+            from webview.dom import DOMEventHandler
+
+            def on_drop(e):
+                files = ((e or {}).get("dataTransfer") or {}).get("files") or []
+                paths = [f.get("pywebviewFullPath") for f in files if isinstance(f, dict) and f.get("pywebviewFullPath")]
+                if paths:
+                    self.win.evaluate_js(f"window.__dropPaths && window.__dropPaths({json.dumps(paths)})")
+
+            self.win.dom.document.events.dragover += DOMEventHandler(lambda e: None, True, True)
+            self.win.dom.document.events.drop += DOMEventHandler(on_drop, True, True)
+            self._drop_ok = True
+        except Exception as e:              # noqa: BLE001 - pywebview cũ: không kéo thả được, vẫn dùng nút Thêm file
+            self.eng.log(f"Kéo thả file: không bật được ({e})", "dim")
 
     def _selftest(self):
         """Dùng khi build trên GitHub: mở cửa sổ, đọc giao diện, ghi kết quả ra selftest.txt rồi thoát."""

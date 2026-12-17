@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>WIN AIO v6.9</title>
+<title>WIN AIO v7.0</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -106,7 +106,9 @@
 
   <!-- ===================== NGUỒN & Ổ USB ===================== -->
   <section class="page" id="pg-power">
-    <div class="pwgrid">
+    <div class="subtabs" id="pwtabs"><div data-t="pw" class="on">⏻ Nguồn &amp; Ổ USB</div><div data-t="own">🔓 Chiếm quyền · Xóa file cứng đầu</div><div data-t="ai">🧠 Máy chạy nổi model AI nào?</div></div>
+    <div class="pwpane" id="pwp-own" hidden></div><div class="pwpane" id="pwp-ai" hidden></div>
+    <div class="pwgrid" id="pwp-pw">
       <div class="pwleft">
         <div class="sec"><h4>NGUỒN &amp; PHIÊN</h4>
           <button class="bigred" id="pwOff"><span class="pi">⏻</span><span><b>TẮT MÁY NGAY</b><small>Force · ép đóng mọi ứng dụng · không hỏi lại</small></span></button>
@@ -212,6 +214,7 @@
 <script src="apple.js"></script>
 <script src="office.js"></script>
 <script src="ciso.js"></script>
+<script src="fileown.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
