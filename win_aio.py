@@ -38,7 +38,7 @@ import officex
 import fileown
 
 APP_TITLE = "WIN AIO"
-APP_VERSION = "v7.0"
+APP_VERSION = "v7.1"
 REPO = "laocuumon1982-cpu/WIN-AIO-SHARE"                       # nơi phát hành bản mới (nút Cập nhật)
 EXE_NAME = "Win AIO by Duy Anh.exe"
 IS_WIN = os.name == "nt"
@@ -3650,6 +3650,20 @@ class Api:
     def llm_open(self, mode="tui"):
         return fileown.llm_open(mode)
 
+    def ollama_info(self):
+        return fileown.ollama_info()
+
+    def ollama_run(self, name):
+        return fileown.ollama_run(name)
+
+    def ai_gpu(self):
+        """GPU mạnh nhất + RAM của máy (đã đọc sẵn ở Thông tin máy) - để chấm app tạo ảnh / AI có chạy nổi không."""
+        si = self._e.sysinfo or {}
+        gs = sorted(si.get("gpu") or [], key=lambda g: g.get("vram") or 0, reverse=True)
+        g = gs[0] if gs else {}
+        ram = (si.get("ram") or {}).get("total") or 0
+        return {"name": g.get("name", ""), "vram": g.get("vram") or 0, "ram": ram, "all": [x.get("name", "") for x in gs]}
+
     def ciso_status(self):
         return getattr(self, "_ciso_run", None)
 
@@ -4783,7 +4797,7 @@ class Api:
              "restore_user", "zalo_backup", "zalo_restore", "browser_backup", "browser_restore", "sha256_file", "iso_download", "wg_upgrades", "wg_upgrade",
              "fix_sfc", "fix_dism", "fix_wu", "fix_store", "fix_printer", "fix_all", "win11_tidy", "font_install", "apps_export",
              "apps_import", "apps_check_update", "drv_wu_scan", "drv_wu_install", "bench_disk", "bench_cpu", "ventoy_install", "ventoy_copy", "preset_run",
-             "mac_list", "mac_download", "ios_download", "irst_get", "wifi_get", "w11b_run", "embed_install", "rufus_run", "tools3u_run", "itunes_run", "avl_run", "winpeavl_run", "anhdv_run", "ciso_editions", "ciso_build", "ciso_get_iso", "tk_take", "tk_reset", "tk_delete", "llm_scan", "macoffice_dl", "macusb_get",
+             "mac_list", "mac_download", "ios_download", "irst_get", "wifi_get", "w11b_run", "embed_install", "rufus_run", "tools3u_run", "itunes_run", "avl_run", "winpeavl_run", "anhdv_run", "ciso_editions", "ciso_build", "ciso_get_iso", "tk_take", "tk_reset", "tk_delete", "llm_scan", "ollama_install", "ollama_pull", "macoffice_dl", "macusb_get",
              "lic_key", "lic_cid", "crack_clear", "win_clear_key", "to_volume", "off_remove", "off_tune"}
 
     def set_upg_n(self, n):
@@ -4808,8 +4822,9 @@ class Api:
             return mgr.job_start(label, self._apps_check_update, *args)
         if name == "ciso_build":
             return mgr.job_start(label, self._ciso_build, *args)
-        if name in ("tk_take", "tk_reset", "tk_delete", "llm_scan"):
-            fn = {"tk_take": fileown.take, "tk_reset": fileown.reset, "tk_delete": fileown.delete, "llm_scan": fileown.llm_scan}[name]
+        if name in ("tk_take", "tk_reset", "tk_delete", "llm_scan", "ollama_install", "ollama_pull"):
+            fn = {"tk_take": fileown.take, "tk_reset": fileown.reset, "tk_delete": fileown.delete, "llm_scan": fileown.llm_scan,
+                  "ollama_install": fileown.ollama_install, "ollama_pull": fileown.ollama_pull}[name]
             return mgr.job_start(label, fn, *args)
         if name == "ciso_get_iso":
             return mgr.job_start(label, self._ciso_get_iso, *args)
@@ -4940,7 +4955,7 @@ def page_html(token=""):
     css = (web / "style.css").read_text(encoding="utf-8")
     js = (web / "app.js").read_text(encoding="utf-8")
     html = html.replace('<link rel="stylesheet" href="style.css">', f"<style>{css}</style>")
-    for name in ("test.js", "mgr.js", "extra.js", "apple.js", "office.js", "ciso.js", "fileown.js"):
+    for name in ("test.js", "mgr.js", "extra.js", "apple.js", "office.js", "ciso.js", "fileown.js", "palette.js"):
         html = html.replace(f'<script src="{name}"></script>', f"<script>{(web / name).read_text(encoding='utf-8')}</script>")
     html = html.replace('<script src="app.js"></script>', f"<script>window.__TOKEN={json.dumps(token)};</script><script>{js}</script>")
     if key is not None:

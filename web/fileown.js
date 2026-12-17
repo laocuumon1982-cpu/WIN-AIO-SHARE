@@ -139,6 +139,8 @@ function llmShow() {
     <span class="sp"></span><button class="btn red shine" id="aiGo">🔍 Kiểm tra máy này</button></div>
   <div class="ai-feat">🔍 Tự dò CPU, RAM, GPU, VRAM (NVIDIA · AMD · Intel) · 📊 Chấm điểm 4 tiêu chí: vừa bộ nhớ, tốc độ, chất lượng, ngữ cảnh ·
     🧠 Tính cả bản lượng tử hóa, nhiều GPU, model MoE · 🔌 Ollama, llama.cpp, LM Studio · dùng <a id="aiGh">llmfit</a> (mã nguồn mở)</div>
+  <div class="ai-ol" id="aiOl"><span>🦙 Ollama: đang kiểm tra...</span></div>
+  <div class="ai-img" id="aiImg"></div>
   <div id="aiSys" class="ai-sys"></div>
   <div class="ai-bar"><span class="seg" id="aiUc">${LLM_UC.map(([k, v]) => `<div data-u="${k}"${k === "" ? ` class="on"` : ""}>${v}</div>`).join("")}</span>
     <input id="aiQ" placeholder="🔍 Tìm model (qwen, llama, gemma...)"><span class="sp"></span>
@@ -152,13 +154,74 @@ function llmShow() {
     $("aiUc").querySelectorAll("div").forEach(x => x.classList.toggle("on", x === d)); llmScan(); };
   $("aiQ").oninput = () => { LLMQ.q = $("aiQ").value.toLowerCase(); llmRender(); };
   ["bench", "tui", "web"].forEach(m => { $("ai" + m[0].toUpperCase() + m.slice(1)).onclick = async () => { const r = await api("llm_open", m); if (r) toast(r.text); }; });
-  $("aiList").onclick = e => { const b = e.target.closest("[data-cp]"); if (!b) return;
-    try { navigator.clipboard.writeText(b.dataset.cp); } catch (x) { /* bỏ qua */ } toast("📋 Đã copy: " + b.dataset.cp); };
+  $("aiList").onclick = async e => {
+    const c = e.target.closest("[data-cp]");
+    if (c) { try { navigator.clipboard.writeText(c.dataset.cp); } catch (x) { /* bỏ qua */ } return toast("📋 Đã copy: " + c.dataset.cp); }
+    const p = e.target.closest("[data-pull]");
+    if (p) return olPull(p.dataset.pull, +p.dataset.gb || 0);
+    const r = e.target.closest("[data-run]");
+    if (r) { const x = await api("ollama_run", r.dataset.run); if (x) toast(x.text); }
+  };
+  $("aiOl").onclick = async e => { if (e.target.closest("#olInst")) { const r = await runJob("ollama_install", "Cài Ollama", []); if (r.ok) toast(r.result.text); olInfo(); } };
+  $("aiImg").onclick = async e => { const b = e.target.closest("[data-inst]"); if (!b) return;
+    await api("install", [+b.dataset.inst]); toast("⬇ Đã thêm vào hàng cài: " + b.dataset.n + " (xem tiến độ ở tab Cài phần mềm WIN)"); };
+  olInfo(); aiImg();
+}
+let OL = {installed: false, models: []};
+async function olInfo() {
+  try { OL = await api("ollama_info") || OL; } catch (e) { /* bỏ qua */ }
+  $("aiOl").innerHTML = OL.installed
+    ? `<span class="ai-okc">🦙 Ollama ${esc(OL.version || "")} đã cài</span><span>${OL.models.length ? `Đã tải: <b>${OL.models.map(esc).join(", ")}</b>` : "Chưa tải model nào"}</span>
+       <span class="sp"></span><span class="muted">Ổ chứa model còn trống ${OL.free_gb} GB · bấm <b>⬇ Tải</b> ở model muốn dùng</span>`
+    : `<span class="ai-noc">🦙 Máy chưa có Ollama</span><span class="muted">Ollama là app chạy model AI offline. Bấm <b>⬇ Tải</b> ở model nào là tool tự cài Ollama rồi tải model đó.</span>
+       <span class="sp"></span><button class="btn red" id="olInst">⬇ Cài Ollama</button>`;
+  llmRender();
+}
+async function olPull(name, gb) {
+  const ok = await confirmBox("⬇ Tải model về Ollama", `Tải ${name}${gb ? ` (khoảng ${gb} GB)` : ""} về Ollama` + (OL.installed ? "" : " - máy chưa có Ollama nên tool cài Ollama trước") +
+    ".\nTải dở bấm Dừng, lần sau tải tiếp từ chỗ dừng.", "⬇ Tải", false);
+  if (!ok) return;
+  const r = await runJob("ollama_pull", "Tải " + name, [name, gb]);
+  if (r.ok) { toast("✔ " + r.result.text); await olInfo(); }
+}
+/* App tạo ảnh / AI có trong tool: máy này chạy nổi không? (tối thiểu, khuyên dùng - GB VRAM card NVIDIA, ước tính) */
+const AI_REQ = [
+  [/nsfw\s*image\s*studio/i, 8, 12, "Qwen Image 2.1 qua ComfyUI: 12 GB chạy thoải mái; 8 GB dùng bản nhẹ (GGUF), chậm hơn. RAM nên 32 GB."],
+  [/stabilitymatrix/i, 4, 8, "SD 1.5 cần 4 GB · SDXL 8 GB · Flux 12 GB (bản GGUF 8 GB)."],
+  [/faceswap.*video/i, 6, 8, "Ghép mặt video: VRAM càng lớn xử lý càng nhanh."],
+  [/faceswap/i, 4, 6, "Ghép mặt ảnh."],
+  [/transub/i, 4, 6, "Whisper nghe giọng + dịch phụ đề khi xem phim."],
+  [/vieneu/i, 4, 6, "Đọc văn bản giọng Việt."],
+  [/hardsub/i, 4, 6, "Đọc phụ đề cứng (OCR) + dịch."],
+  [/mangaforge|dịch manga/i, 4, 8, "Nhận chữ, dịch, vẽ lại trang truyện."],
+  [/dichsub|dịch book/i, 4, 8, "Dịch truyện / phụ đề bằng model chạy trên máy."],
+  [/pyvideotrans/i, 4, 8, "Whisper large + lồng tiếng. Không GPU vẫn chạy được nhưng rất chậm."],
+  [/capcap/i, 4, 6, "Tách giọng, làm phụ đề. Không GPU vẫn chạy (chậm)."],
+  [/cit[- ]voice/i, 4, 6, "Nhân bản giọng nói. Không GPU vẫn chạy (chậm)."],
+];
+async function aiImg() {
+  let g = null; try { g = await api("ai_gpu"); } catch (e) { /* bỏ qua */ }
+  if ((!g || !g.name) && LLM && LLM.system) g = {name: LLM.system.gpu_name || "", vram: LLM.system.gpu_vram_gb || 0, ram: LLM.system.total_ram_gb};
+  g = g || {name: "", vram: 0};
+  const nv = /nvidia|geforce|rtx|gtx|quadro|tesla/i.test(g.name || ""), apps = [];
+  G.forEach(gr => (gr.apps || []).forEach(a => { const r = AI_REQ.find(x => x[0].test(a.name)); if (r && !apps.some(y => y.a.id === a.id)) apps.push({a, r, opt: GPU_OPT.test(a.name)}); }));
+  if (!apps.length) { $("aiImg").innerHTML = ""; return; }
+  const v = +g.vram || 0;
+  $("aiImg").innerHTML = `<div class="ai-imgh"><b>🎨 App AI trong tool - máy này chạy nổi không?</b>
+      <span class="muted">GPU: <b>${esc(g.name || "không đọc được")}</b>${v ? ` · ${v} GB VRAM` : ""}${g.ram ? ` · RAM ${g.ram} GB` : ""} · số GB là ước tính (card NVIDIA)</span></div>
+    <div class="ai-imgl">` + apps.map(({a, r, opt}) => {
+      let k, t;
+      if (!nv) { [k, t] = opt ? ["o", "Chạy bằng CPU (chậm)"] : ["r", "Cần card NVIDIA"]; }
+      else if (v >= r[2]) { [k, t] = ["g", "Chạy tốt"]; }
+      else if (v >= r[1]) { [k, t] = ["o", "Chạy được, hơi chậm"]; }
+      else { [k, t] = opt ? ["o", "Chạy CPU, rất chậm"] : ["r", "Không nổi"]; }
+      return `<div class="ai-ia ${k}"><span class="ai-ic">${esc(a.icon || "🎨")}</span><span class="tk-tx"><b>${esc(a.name)}</b><small>Tối thiểu ${r[1]} GB · khuyên ${r[2]} GB VRAM · ${esc(r[3])}</small></span>
+        <i class="ai-fit ${k}">${t}</i>${k !== "r" ? `<button class="btn sm" data-inst="${a.id}" data-n="${esc(a.name)}">⬇ Cài</button>` : ""}</div>`; }).join("") + `</div>`;
 }
 async function llmScan() {
   const r = await runJob("llm_scan", "Máy chạy nổi model AI nào?", [LLMQ.uc, 40]);
   if (!r.ok) return;
-  LLM = r.result; llmSys(); llmRender();
+  LLM = r.result; llmSys(); llmRender(); aiImg();
 }
 function llmSys() {
   const s = LLM.system || {};
@@ -172,9 +235,10 @@ function llmSys() {
 function llmRender() {
   if (!LLM) return;
   const M = (LLM.models || []).filter(m => !LLMQ.q || (m.name + " " + (m.provider || "")).toLowerCase().includes(LLMQ.q));
-  $("aiList").innerHTML = M.length ? `<div class="ai-row h"><span>Model</span><span>Mức vừa</span><span>Điểm</span><span>Tốc độ</span><span>Bộ nhớ cần</span><span>Ngữ cảnh</span><span>Tải về</span></div>` +
+  $("aiList").innerHTML = M.length ? `<div class="ai-row h"><span>Model</span><span>Mức vừa</span><span>Điểm</span><span>Tốc độ</span><span>Bộ nhớ cần</span><span>Ngữ cảnh</span><span>Tải về Ollama</span></div>` +
     M.map((m, i) => { const f = LLM_FIT[m.fit_level] || [m.fit_level || "?", "o"], sc = m.score_components || {};
       const pull = m.ollama_name ? `ollama run ${m.ollama_name}` : "";
+      const have = m.ollama_name && (OL.models || []).some(x => x === m.ollama_name || x.split(":")[0] === m.ollama_name.split(":")[0] && (x.endsWith(":latest") || !m.ollama_name.includes(":")));
       return `<div class="ai-row">
       <span class="ai-n"><b>${i + 1}. ${esc(m.name)}</b><small>${esc(m.parameter_count || "")} · ${esc(m.category || "")} · ${esc(m.best_quant || m.quantization || "")} · ${esc(m.run_mode || "")}${m.is_moe ? " · MoE" : ""}
         ${(m.capabilities || []).map(c => " · " + esc(c)).join("")}${m.installed ? ` · <em>đã có trên máy</em>` : ""}</small></span>
@@ -184,6 +248,8 @@ function llmRender() {
       <span><b>${m.estimated_tps || 0}</b> tok/s<small>${esc(m.estimate_confidence_label || "")}</small></span>
       <span><b>${m.memory_required_gb} GB</b><small>${m.utilization_pct}% của ${m.memory_available_gb} GB</small></span>
       <span>${((m.usable_context || m.context_length || 0) / 1024).toFixed(0)}K</span>
-      <span>${pull ? `<button class="btn sm" data-cp="${esc(pull)}" title="Copy lệnh Ollama">📋 ${esc(m.ollama_name)}</button>` : ""}<small>${m.disk_size_gb ? m.disk_size_gb + " GB" : ""}</small></span></div>`; }).join("")
+      <span class="ai-dl">${!pull ? `<small>Chưa có trên Ollama</small>` : have || m.installed ? `<button class="btn sm green" data-run="${esc(m.ollama_name)}" title="Mở cửa sổ chat với model">▶ Chạy</button>`
+        : `<button class="btn sm red" data-pull="${esc(m.ollama_name)}" data-gb="${m.disk_size_gb || 0}" title="Cài Ollama (nếu chưa có) rồi tải model này">⬇ Tải</button>`}
+        ${pull ? `<button class="btn sm" data-cp="${esc(pull)}" title="Copy lệnh: ${esc(pull)}">📋</button>` : ""}<small>${esc(m.ollama_name || "")}${m.disk_size_gb ? " · " + m.disk_size_gb + " GB" : ""}</small></span></div>`; }).join("")
     : `<div class="ai-empty">Không có model phù hợp${LLMQ.uc || LLMQ.q ? " với bộ lọc này" : ""}.</div>`;
 }

@@ -451,3 +451,124 @@ def llm_open(mode="tui"):
     args = {"tui": "", "bench": " bench", "doctor": " doctor"}.get(mode, "")
     subprocess.Popen(["cmd.exe", "/k", f'title llmfit{args} & "{exe}"{args}'], cwd=str(exe.parent), creationflags=0x00000010)
     return {"text": "Đã mở llmfit" + (" (đo tốc độ thật: cần Ollama / llama.cpp / LM Studio đang chạy)" if mode == "bench" else "") + "."}
+
+
+# ================================================================ OLLAMA: cài + tải đúng model đã chọn (v7.1)
+def ollama_exe():
+    for p in (shutil.which("ollama"), os.path.expandvars(r"%LOCALAPPDATA%\Programs\Ollama\ollama.exe"),
+              os.path.expandvars(r"%ProgramFiles%\Ollama\ollama.exe")):
+        if p and os.path.isfile(p):
+            return p
+    return ""
+
+
+def _ollama_up(exe, wait=25):
+    """Ollama phải có máy chủ chạy nền (cổng 11434) mới tải / liệt kê model được: chưa chạy thì bật 'ollama serve' ẩn."""
+    import requests
+    for i in range(wait * 2):
+        try:
+            requests.get("http://127.0.0.1:11434/api/version", timeout=1.5)
+            return True
+        except Exception:                           # noqa: BLE001
+            if i == 0:
+                subprocess.Popen([exe, "serve"], creationflags=0x08000000 | 0x00000008, close_fds=True)
+            time.sleep(0.5)
+    return False
+
+
+def ollama_info():
+    """Ollama có trên máy chưa, bản nào, đã tải những model nào, thư mục chứa model còn trống bao nhiêu."""
+    if fake():
+        return {"installed": True, "version": "0.13.4", "models": ["qwen2.5-coder:7b"], "free_gb": 312.4}
+    exe = ollama_exe()
+    d = Path(os.environ.get("OLLAMA_MODELS") or Path.home() / ".ollama" / "models")
+    try:
+        free = shutil.disk_usage(d if d.exists() else Path.home()).free / 1e9
+    except OSError:
+        free = 0
+    if not exe:
+        return {"installed": False, "models": [], "free_gb": round(free, 1)}
+    _c, v = H["run"]([exe, "--version"], timeout=20)
+    models = []
+    try:
+        import requests
+        r = requests.get("http://127.0.0.1:11434/api/tags", timeout=2).json()
+        models = [m["name"] for m in r.get("models") or []]
+    except Exception:                               # noqa: BLE001
+        pass
+    m = re.search(r"(\d+\.\d+\.\d+)", v or "")
+    return {"installed": True, "version": m.group(1) if m else "", "models": models, "free_gb": round(free, 1), "path": exe}
+
+
+def ollama_install(j):
+    """Cài Ollama bản mới nhất bằng winget (im lặng)."""
+    j["pct"], j["text"] = -1, "Đang cài Ollama (winget)..."
+    if fake():
+        time.sleep(1.5)
+        return {"text": "Đã cài Ollama 0.13.4 (chạy thử)."}
+    if ollama_exe():
+        return {"text": "Máy đã có Ollama."}
+    code, out = H["run"](["winget", "install", "--id", "Ollama.Ollama", "-e", "--silent", "--source", "winget",
+                          "--accept-source-agreements", "--accept-package-agreements", "--disable-interactivity"], timeout=1800)
+    exe = ollama_exe()
+    if not exe:
+        raise RuntimeError("Cài Ollama chưa được: " + " ".join((out or "").split())[-250:])
+    return {"text": "Đã cài Ollama.", "path": exe}
+
+
+def ollama_pull(j, name, size_gb=0):
+    """Tải model về Ollama (chưa có Ollama thì cài trước). Có %, dừng được, tải dở lần sau tải tiếp."""
+    name = (name or "").strip()
+    if not re.fullmatch(r"[\w.\-/:]+", name):
+        raise RuntimeError("Tên model không hợp lệ: " + name)
+    if fake():
+        for i in range(0, 101, 5):
+            j["pct"], j["text"] = i, f"Tải {name}: {i}% · 48 MB/s"
+            time.sleep(0.08)
+        return {"text": f"Đã tải xong {name}. Bấm ▶ Chạy để chat thử.", "name": name}
+    if not ollama_exe():
+        ollama_install(j)
+    exe = ollama_exe()
+    info = ollama_info()
+    if size_gb and info["free_gb"] and info["free_gb"] < float(size_gb) * 1.1 + 2:
+        raise RuntimeError(f"Ổ chứa model chỉ còn {info['free_gb']} GB trống, model cần khoảng {size_gb} GB.")
+    j["pct"], j["text"] = -1, "Bật Ollama chạy nền..."
+    if not _ollama_up(exe):
+        raise RuntimeError("Không bật được Ollama (cổng 11434). Mở Ollama một lần rồi thử lại.")
+    p = subprocess.Popen([exe, "pull", name], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, creationflags=0x08000000)
+    buf, last = b"", ""
+    while True:
+        ch = p.stdout.read(256)
+        if not ch:
+            break
+        if j.get("stop"):
+            p.kill()
+            raise RuntimeError("Đã dừng (lần sau tải tiếp từ chỗ dừng)")
+        buf = (buf + ch)[-2000:]
+        txt = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", buf.decode("utf-8", "ignore"))
+        seg = re.split(r"[\r\n]", txt)
+        for s in reversed(seg):
+            s = s.strip()
+            if s:
+                last = s
+                break
+        m = re.search(r"(\d+)%", last)
+        if m:
+            j["pct"] = int(m.group(1))
+        j["text"] = f"Tải {name}: " + re.sub(r"[▕▏█▉▊▋▌▍▎ ]{3,}", " ", last)[:120]
+    p.wait()
+    if p.returncode != 0:
+        raise RuntimeError(f"Tải {name} lỗi: {last[-200:]}")
+    return {"text": f"Đã tải xong {name}. Bấm ▶ Chạy để chat thử.", "name": name}
+
+
+def ollama_run(name):
+    """Mở cửa sổ chat với model (ollama run)."""
+    if fake():
+        return {"text": f"Đã mở ollama run {name} (chạy thử)."}
+    exe = ollama_exe()
+    if not exe:
+        raise RuntimeError("Máy chưa có Ollama.")
+    _ollama_up(exe)
+    subprocess.Popen(["cmd.exe", "/k", f'title Ollama - {name} & "{exe}" run {name}'], creationflags=0x00000010)
+    return {"text": f"Đã mở cửa sổ chat với {name} (gõ /bye để thoát)."}
