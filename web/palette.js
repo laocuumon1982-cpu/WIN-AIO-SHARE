@@ -16,8 +16,9 @@ const PK_EXTRA = [
   ["🛠️", "Custom ISO - tạo bộ cài Windows riêng", "Custom ISO", "ciso", "", "custom iso build ntlite bloatware tich hop"],
   ["🔓", "Chiếm quyền file / thư mục (Take Ownership)", "Nguồn & Ổ USB › Chiếm quyền", "power:own", "", "take own ownership takeown chiem quyen quyen admin"],
   ["🔒", "App nào đang giữ file? · Xóa file không xóa được", "Nguồn & Ổ USB › Chiếm quyền", "power:own", "", "file dang mo khong xoa duoc unlock locked delete xoa han"],
-  ["🧠", "Máy chạy nổi model AI nào? (llmfit · Ollama)", "Nguồn & Ổ USB › Máy chạy nổi AI", "power:ai", "", "ai llm llmfit ollama model gpu vram offline chatgpt"],
-  ["🎨", "App tạo ảnh / AI chạy nổi không (VRAM)", "Nguồn & Ổ USB › Máy chạy nổi AI", "power:ai", "", "vram stable diffusion nsfw image studio faceswap gpu"],
+  ["🧠", "Máy chạy nổi model AI nào? (llmfit · Ollama)", "Thiết lập Windows › Máy chạy nổi AI", "manage:ai", "", "ai llm llmfit ollama model gpu vram offline chatgpt"],
+  ["🎨", "App tạo ảnh / AI chạy nổi không (VRAM)", "Thiết lập Windows › Máy chạy nổi AI", "manage:ai", "", "vram stable diffusion nsfw image studio faceswap gpu"],
+  ["⬛", "Màn đen máy khách (Maintenance Curtain)", "Nguồn & Ổ USB › Màn đen máy khách", "power:cur", "", "curtain man den maintenance remote ultraviewer teamviewer khoa man hinh"],
   ["⏻", "Tắt máy ngay · Hẹn giờ tắt máy", "Nguồn & Ổ USB", "power:pw", "", "shutdown hen gio tat may force"],
   ["🔌", "Tháo ổ USB / ổ cứng ngoài an toàn", "Nguồn & Ổ USB", "power:pw", "", "eject safely remove usb hdd o cung"],
   ["🧪", "Test máy: màn hình, bàn phím, loa, mic, webcam, pin", "Test máy WIN · MAC", "test", "", "test keyboard dead pixel webcam mic loa pin battery"],
@@ -33,7 +34,8 @@ function pkBuild() {
   document.querySelectorAll("#mtabs [data-t]").forEach(d => add("🗂️", d.textContent.trim(), "Thiết lập Windows", "Tab", () => { showPage("manage"); setTimeout(() => d.click(), 50); }));
   document.querySelectorAll("#pwtabs [data-t]").forEach(d => add("🗂️", d.textContent.trim(), "Nguồn & Ổ USB", "Tab", () => { showPage("power"); pwTab(d.dataset.t); }));
   PK_EXTRA.forEach(([ic, label, path, pg, find, kw]) => add(ic, label, path, "Mục", () => {
-    const [p, t] = pg.split(":"); showPage(p); if (t) pwTab(t);
+    const [p, t] = pg.split(":");
+    if (p === "manage") { MT = t; showPage("manage"); } else { showPage(p); if (t) pwTab(t); }
     if (find) pkFlashText(find);
   }, kw));
   (INIT.tools || []).forEach(t => add((t.label.match(/^\S+/) || ["🧰"])[0], t.label.replace(/^\S+\s+/, ""), "Tiện ích nhanh › " + t.group, "Nút",

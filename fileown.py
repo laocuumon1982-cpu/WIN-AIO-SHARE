@@ -572,3 +572,75 @@ def ollama_run(name):
     _ollama_up(exe)
     subprocess.Popen(["cmd.exe", "/k", f'title Ollama - {name} & "{exe}" run {name}'], creationflags=0x00000010)
     return {"text": f"Đã mở cửa sổ chat với {name} (gõ /bye để thoát)."}
+
+
+# ================================================================ MÀN ĐEN MÁY KHÁCH (Maintenance Curtain) - v7.2
+CURTAIN_SRC = r"github:laocuumon1982-cpu/MaintenanceCurtain|^MaintenanceCurtain\.exe$"
+CURTAIN_DEF = {"Title": "ĐANG BẢO TRÌ HỆ THỐNG - VUI LÒNG KHÔNG TẮT MÁY",
+               "Subtitle": "Kỹ thuật viên đang xử lý từ xa, vui lòng không chạm vào máy.", "LogoPath": "", "Progress": "0",
+               "UnlockHotkey": "+a", "PressCount": "5", "BlockKeyboard": "1", "BlockMouse": "1", "MuteSpeakers": "1", "HideCursor": "1",
+               "PreventSleep": "1", "ExcludeFromCapture": "1", "HideTaskbar": "1", "DdcBrightness": "0", "PureBlack": "0", "AutoProgress": "0",
+               "AutoRestoreMinutes": "120", "TechIdleSeconds": "180"}
+
+
+def _curtain_dir():
+    return Path(H["data"]) / "Tools" / "MaintenanceCurtain"
+
+
+def curtain_cfg():
+    """Đọc config.ini của Maintenance Curtain (chưa có thì lấy mặc định)."""
+    c = dict(CURTAIN_DEF)
+    f = _curtain_dir() / "config.ini"
+    if f.exists():
+        raw = f.read_bytes()
+        txt = raw.decode("utf-16") if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else raw.decode("utf-8-sig", "ignore")
+        for ln in txt.splitlines():
+            k, sep, v = ln.partition("=")
+            if sep and k.strip() in c:
+                c[k.strip()] = v.strip()
+    exe = _curtain_dir() / "MaintenanceCurtain.exe"
+    return {"cfg": c, "has": exe.exists(), "path": str(exe), "date": time.strftime("%d/%m/%Y", time.localtime(exe.stat().st_mtime)) if exe.exists() else ""}
+
+
+def curtain_save(cfg):
+    """Ghi config.ini (UTF-16 có BOM để AutoHotkey đọc đúng tiếng Việt)."""
+    c = dict(CURTAIN_DEF)
+    c.update({k: str(v).replace("\r", " ").replace("\n", " ").strip() for k, v in (cfg or {}).items() if k in CURTAIN_DEF})
+    d = _curtain_dir()
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "config.ini").write_text("[General]\r\n" + "".join(f"{k}={v}\r\n" for k, v in c.items()), encoding="utf-16")
+    return True
+
+
+def curtain_run(j, cfg=None, open_folder=False):
+    """Tải Maintenance Curtain bản mới nhất (release "latest", kiểm tra lại sau 3 ngày), ghi cấu hình, mở bằng quyền Admin."""
+    if cfg is not None:
+        curtain_save(cfg)
+    d = _curtain_dir()
+    exe = d / "MaintenanceCurtain.exe"
+    if fake():
+        time.sleep(0.6)
+        return {"text": "Đã mở Maintenance Curtain (chạy thử)."}
+    if not exe.exists() or time.time() - exe.stat().st_mtime > 3 * 86400:
+        j["pct"], j["text"] = -1, "Tải Maintenance Curtain bản mới nhất..."
+        try:
+            url, _tag = H["gh"](CURTAIN_SRC)
+            tmp = Path(_dl(j, url, d, "MaintenanceCurtain.new", "Maintenance Curtain"))
+            if exe.exists():
+                try:
+                    exe.unlink()
+                except OSError:                     # đang chạy -> giữ bản cũ
+                    tmp.unlink(missing_ok=True)
+                    tmp = None
+            if tmp:
+                tmp.replace(exe)
+        except Exception:                           # noqa: BLE001
+            if not exe.exists():
+                raise
+    if not (d / "config.ini").exists():
+        curtain_save({})
+    if open_folder:
+        subprocess.Popen(["explorer", "/select,", str(exe)])
+        return {"text": "Đã mở thư mục Maintenance Curtain: copy cả file exe + config.ini sang máy khách."}
+    ctypes.windll.shell32.ShellExecuteW(None, "runas", str(exe), None, str(d), 1)
+    return {"text": "Đã mở Maintenance Curtain (quyền Admin) - bấm BẬT MÀN ĐEN trong cửa sổ tool."}

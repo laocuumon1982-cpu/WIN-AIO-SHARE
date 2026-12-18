@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>WIN AIO v7.1</title>
+<title>WIN AIO v7.2</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -106,8 +106,8 @@
 
   <!-- ===================== NGUỒN & Ổ USB ===================== -->
   <section class="page" id="pg-power">
-    <div class="subtabs" id="pwtabs"><div data-t="pw" class="on">⏻ Nguồn &amp; Ổ USB</div><div data-t="own">🔓 Chiếm quyền · Xóa file cứng đầu</div><div data-t="ai">🧠 Máy chạy nổi model AI nào?</div></div>
-    <div class="pwpane" id="pwp-own" hidden></div><div class="pwpane" id="pwp-ai" hidden></div>
+    <div class="subtabs" id="pwtabs"><div data-t="pw" class="on">⏻ Nguồn &amp; Ổ USB</div><div data-t="own">🔓 Chiếm quyền · Xóa file cứng đầu</div><div data-t="cur">⬛ Màn đen máy khách</div></div>
+    <div class="pwpane" id="pwp-own" hidden></div><div class="pwpane" id="pwp-cur" hidden></div>
     <div class="pwgrid" id="pwp-pw">
       <div class="pwleft">
         <div class="sec"><h4>NGUỒN &amp; PHIÊN</h4>
@@ -139,7 +139,7 @@
   <section class="page" id="pg-manage">
     <div class="subtabs" id="mtabs">
       <span class="mtl gw">🪟 WINDOWS</span><div data-t="tools" class="on gw">🧰 Tiện ích nhanh</div><div data-t="fix" class="gw">🩺 Sửa lỗi &amp; thiết lập</div>
-      <div data-t="startup" class="gw">🚀 Chạy cùng Win</div><div data-t="driver" class="gw">🧩 Driver</div><div data-t="defender" class="gw">🛡️ Defender</div>
+      <div data-t="startup" class="gw">🚀 Chạy cùng Win</div><div data-t="driver" class="gw">🧩 Driver</div><div data-t="defender" class="gw">🛡️ Defender</div><div data-t="ai" class="gw">🧠 Máy chạy nổi AI</div>
       <span class="mtl gp">📦 PHẦN MỀM</span><div data-t="programs" class="gp">🗑️ Gỡ tận gốc</div><div data-t="appx" class="gp">🛍️ MS Store</div>
       <div data-t="upgrade" class="gp">⬆ Cập nhật app <span class="badge" id="upgB" hidden></span></div>
       <span class="mtl gd">💾 DỮ LIỆU</span><div data-t="backup" class="gd">💾 Sao lưu</div></div>
@@ -148,6 +148,7 @@
     <div class="mpane" id="mp-backup" hidden><div class="syswrap" id="backwrap"></div></div>
     <div class="mpane" id="mp-startup" hidden></div><div class="mpane" id="mp-programs" hidden></div>
     <div class="mpane" id="mp-appx" hidden></div><div class="mpane" id="mp-defender" hidden></div><div class="mpane" id="mp-upgrade" hidden></div><div class="mpane" id="mp-driver" hidden></div>
+    <div class="mpane pwpane" id="mp-ai" hidden></div>
   </section>
 
   <section class="page" id="pg-iso"><div class="syswrap" id="isowrap"></div></section>

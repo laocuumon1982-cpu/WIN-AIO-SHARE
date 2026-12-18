@@ -1735,3 +1735,20 @@ body.admin .abtn .cols{display:none}
 .pk-ft{display:flex;gap:14px;align-items:center;padding:8px 14px;border-top:1px solid var(--border);font-size:12px;color:var(--muted);background:var(--head)}.pk-ft .sp{flex:1}
 @keyframes pkhit{0%,100%{box-shadow:0 0 0 0 rgba(37,99,235,0)}20%,60%{box-shadow:0 0 0 4px rgba(37,99,235,.55)}}
 .pk-hit{animation:pkhit 1.2s ease 2;border-radius:10px;position:relative;z-index:1}
+/* v7.2: Màn đen máy khách */
+.cur-hero{display:flex;gap:16px;align-items:stretch;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:12px;box-shadow:var(--shadow)}
+.cur-scr{width:340px;flex:none;aspect-ratio:16/9;background:#000;border-radius:10px;border:6px solid #1f2937;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:14px;text-align:center;position:relative}
+.cur-scr b{color:#f8fafc;font-size:13px;letter-spacing:.3px}.cur-scr small{color:#94a3b8;font-size:10.5px}
+.cur-scr i{width:60%;height:4px;border-radius:4px;background:linear-gradient(90deg,#2563eb 40%,#1e293b 40%);margin-top:6px}
+.cur-txt{display:flex;flex-direction:column;gap:6px;font-size:13px}.cur-txt>b{font-size:16px}
+.cur-safe{background:#ecfdf5;border:1px solid #bbf7d0;color:#166534;border-radius:10px;padding:6px 10px;font-size:12.5px}
+.cur-txt .muted,.cur-card .muted{color:var(--muted);font-size:12px}
+.cur-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.cur-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:12px 14px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:8px}
+.cur-h{font-weight:800;font-size:14px}
+.cur-card label:not(.ci-chk){display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:700;color:var(--muted);flex:1}
+.cur-card input:not([type=checkbox]),.cur-card select{height:34px;border-radius:9px;border:1px solid var(--border);padding:0 10px;font:inherit;font-size:13px;color:var(--text);background:var(--bg,#fff)}
+.cur-row{display:flex;gap:10px}
+.cur-sw{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px}
+.cur-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.btn.big{padding:10px 18px;font-size:14px}
+@media (max-width:1300px){.cur-grid{grid-template-columns:1fr}.cur-scr{width:260px}}

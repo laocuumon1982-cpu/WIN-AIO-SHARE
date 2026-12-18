@@ -33,6 +33,7 @@ function mgrShow() {
   if (MT === "tools") return renderTools();          // vẽ lại theo bề rộng mỗi lần mở
   if (MT === "fix") return fixShow();
   if (MT === "backup") return backShow();
+  if (MT === "ai") return llmShow();                   // v7.2: Máy chạy nổi AI chuyển từ Nguồn & Ổ USB sang đây
   if (!MLOAD[MT]) { MLOAD[MT] = 1; ({startup: stLoad, programs: prLoad, appx: axLoad, defender: dfLoad, upgrade: upLoad, driver: drvLoad})[MT](); }
 }
 

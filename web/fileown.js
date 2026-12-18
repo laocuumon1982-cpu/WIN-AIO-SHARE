@@ -7,9 +7,10 @@ const tkHuman = b => { const u = ["B", "KB", "MB", "GB", "TB"]; let i = 0; while
 function pwTab(t) {
   PWT = t;
   document.querySelectorAll("#pwtabs > div").forEach(d => d.classList.toggle("on", d.dataset.t === t));
-  $("pwp-pw").hidden = t !== "pw"; $("pwp-own").hidden = t !== "own"; $("pwp-ai").hidden = t !== "ai";
+  if (t === "ai") { MT = "ai"; return showPage("manage"); }          // v7.2: đã chuyển sang Thiết lập Windows
+  $("pwp-pw").hidden = t !== "pw"; $("pwp-own").hidden = t !== "own"; $("pwp-cur").hidden = t !== "cur";
   if (t === "own") tkShow();
-  if (t === "ai") llmShow();
+  if (t === "cur") curShow();
 }
 document.addEventListener("DOMContentLoaded", () => {
   const tb = $("pwtabs"); if (tb) tb.onclick = e => { const d = e.target.closest("[data-t]"); if (d) pwTab(d.dataset.t); };
@@ -132,7 +133,7 @@ async function tkRun(job, label, extra) {
 const LLM_UC = [["", "Tất cả"], ["general", "Đa dụng"], ["coding", "Lập trình"], ["reasoning", "Suy luận"], ["chat", "Trò chuyện"], ["multimodal", "Đọc ảnh"], ["embedding", "Embedding"]];
 const LLM_FIT = {Perfect: ["Rất vừa", "g"], Good: ["Vừa", "g"], Marginal: ["Hơi chật", "o"], "Too Tight": ["Không nổi", "r"]};
 function llmShow() {
-  const w = $("pwp-ai"); if (w.dataset.ok) return;
+  const w = $("mp-ai"); if (w.dataset.ok) return;
   w.dataset.ok = 1;
   w.innerHTML = `
   <div class="ai-hero"><div><b>🧠 MÁY CHẠY NỔI MODEL AI NÀO?</b><span>Kiểm tra trước - tải sau. Không còn cảnh tải cả chục GB model về mới biết máy không kham nổi.</span></div>
@@ -252,4 +253,49 @@ function llmRender() {
         : `<button class="btn sm red" data-pull="${esc(m.ollama_name)}" data-gb="${m.disk_size_gb || 0}" title="Cài Ollama (nếu chưa có) rồi tải model này">⬇ Tải</button>`}
         ${pull ? `<button class="btn sm" data-cp="${esc(pull)}" title="Copy lệnh: ${esc(pull)}">📋</button>` : ""}<small>${esc(m.ollama_name || "")}${m.disk_size_gb ? " · " + m.disk_size_gb + " GB" : ""}</small></span></div>`; }).join("")
     : `<div class="ai-empty">Không có model phù hợp${LLMQ.uc || LLMQ.q ? " với bộ lọc này" : ""}.</div>`;
+}
+
+/* ============================== MÀN ĐEN MÁY KHÁCH (Maintenance Curtain) ============================== */
+const CUR_HK = [["+a", "Shift + A"], ["^!+F12", "Ctrl + Alt + Shift + F12"], ["^!+m", "Ctrl + Alt + Shift + M"], ["#^F12", "Win + Ctrl + F12"]];
+const CUR_SW = [["BlockKeyboard", "⌨️ Khóa bàn phím của khách"], ["BlockMouse", "🖱️ Khóa chuột của khách"], ["MuteSpeakers", "🔇 Tắt tiếng loa"],
+  ["HideCursor", "👆 Ẩn con trỏ chuột"], ["HideTaskbar", "▁ Ẩn thanh Taskbar"], ["PreventSleep", "☕ Không cho máy ngủ"],
+  ["ExcludeFromCapture", "🙈 Bạn (qua remote) vẫn thấy desktop thật"], ["PureBlack", "⬛ Đen hoàn toàn (không chữ)"], ["AutoProgress", "⏳ Thanh tiến độ tự chạy"]];
+async function curShow() {
+  const w = $("pwp-cur"); if (w.dataset.ok) return;
+  w.dataset.ok = 1;
+  const r = await api("curtain_cfg") || {cfg: {}}, c = r.cfg;
+  const hk = CUR_HK.some(h => h[0] === c.UnlockHotkey) ? CUR_HK : [...CUR_HK, [c.UnlockHotkey, c.UnlockHotkey + " (tự đặt)"]];
+  w.innerHTML = `
+  <div class="cur-hero"><div class="cur-scr"><b id="cuPT">${esc(c.Title)}</b><small id="cuPS">${esc(c.Subtitle)}</small><i></i></div>
+    <div class="cur-txt"><b>⬛ MÀN ĐEN MÁY KHÁCH · Maintenance Curtain</b>
+      <span>Remote sang máy khách (UltraViewer, TeamViewer, AnyDesk, RustDesk), chạy tool này <b>trên máy khách</b>:
+      màn hình của khách đen "đang bảo trì", bàn phím + chuột của khách bị khóa - <b>bạn vẫn thấy desktop và thao tác từ xa bình thường</b>.</span>
+      <span class="cur-safe">🛟 Không bao giờ kẹt khách: phím mở khóa dùng được ở cả 2 phía · tự mở sau thời gian tối đa · tự mở khi bạn rớt mạng quá lâu · tắt tool là trả lại phím chuột.</span>
+      <span class="muted">Cần Windows 10 bản 2004 trở lên · chỉ dùng khi khách đã đồng ý cho bạn remote.</span></div></div>
+  <div class="cur-grid">
+    <div class="cur-card"><div class="cur-h">📝 Nội dung trên màn đen</div>
+      <label>Tiêu đề<input id="cuTitle" value="${esc(c.Title)}"></label>
+      <label>Dòng phụ<input id="cuSub" value="${esc(c.Subtitle)}"></label>
+      <div class="cur-h" style="margin-top:6px">🔑 Mở khóa</div>
+      <div class="cur-row"><label>Phím mở khóa<select id="cuHk">${hk.map(h => `<option value="${esc(h[0])}"${h[0] === c.UnlockHotkey ? " selected" : ""}>${esc(h[1])}</option>`).join("")}</select></label>
+        <label>Nhấn liên tiếp<input id="cuN" type="number" min="1" max="10" value="${esc(c.PressCount)}"></label></div>
+      <div class="cur-row"><label>Tự mở sau tối đa (phút)<input id="cuMax" type="number" min="5" max="600" value="${esc(c.AutoRestoreMinutes)}"></label>
+        <label>Tự mở khi bạn không thao tác (giây)<input id="cuIdle" type="number" min="30" max="3600" value="${esc(c.TechIdleSeconds)}"></label></div>
+      <div class="muted">Màn đen không hiện phím mở khóa - nhớ báo khách khi cần.</div></div>
+    <div class="cur-card"><div class="cur-h">⚙️ Tính năng</div>
+      <div class="cur-sw">${CUR_SW.map(([k, t]) => `<label class="ci-chk"><input type="checkbox" data-k="${k}"${c[k] === "1" ? " checked" : ""}> ${t}</label>`).join("")}</div>
+      <div class="cur-acts"><button class="btn red shine big" id="cuGo">⬛ Mở Maintenance Curtain</button>
+        <button class="btn" id="cuSave">💾 Lưu cấu hình</button><button class="btn" id="cuDir" title="Mở thư mục chứa exe + config.ini để copy sang máy khách">📂 Thư mục (copy sang máy khách)</button>
+        <button class="btn" id="cuGh">🌐 GitHub</button></div>
+      <div class="muted" id="cuInfo">${r.has ? `Đã có trong Data\\Tools\\MaintenanceCurtain (tải ngày ${esc(r.date)}), tool tự lấy bản mới sau 3 ngày.` : "Bấm Mở: tool tự tải bản mới nhất từ GitHub (vài MB)."}</div></div>
+  </div>`;
+  const read = () => { const o = {Title: $("cuTitle").value, Subtitle: $("cuSub").value, UnlockHotkey: $("cuHk").value, PressCount: $("cuN").value,
+    AutoRestoreMinutes: $("cuMax").value, TechIdleSeconds: $("cuIdle").value};
+    w.querySelectorAll(".cur-sw input").forEach(x => { o[x.dataset.k] = x.checked ? "1" : "0"; }); return Object.assign({}, c, o); };
+  $("cuTitle").oninput = () => { $("cuPT").textContent = $("cuTitle").value; };
+  $("cuSub").oninput = () => { $("cuPS").textContent = $("cuSub").value; };
+  $("cuSave").onclick = async () => { await api("curtain_save", read()); toast("💾 Đã lưu cấu hình Maintenance Curtain"); };
+  $("cuGo").onclick = async () => { const x = await runJob("curtain_run", "Maintenance Curtain", [read(), false]); if (x.ok) toast(x.result.text); };
+  $("cuDir").onclick = async () => { const x = await runJob("curtain_run", "Maintenance Curtain", [read(), true]); if (x.ok) toast(x.result.text); };
+  $("cuGh").onclick = () => api("open_url", "https://github.com/laocuumon1982-cpu/MaintenanceCurtain");
 }
