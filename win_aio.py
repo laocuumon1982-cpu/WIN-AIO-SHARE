@@ -36,11 +36,12 @@ import extra
 import apple
 import officex
 import fileown
+import hwid
 import w11b
 import curtain
 
 APP_TITLE = "WIN AIO"
-APP_VERSION = "v7.7"
+APP_VERSION = "v7.8"
 REPO = "laocuumon1982-cpu/WIN-AIO-SHARE"                       # nơi phát hành bản mới (nút Cập nhật)
 EXE_NAME = "Win AIO by Duy Anh.exe"
 IS_WIN = os.name == "nt"
@@ -1913,6 +1914,18 @@ class Engine:
     }
 
     def _read_sysinfo(self):
+        r = self._read_sysinfo0()
+        if isinstance(r, dict) and isinstance(r.get("pc"), dict):       # v7.8: mã máy (Hardware ID) - để sau này khóa bản quyền theo máy
+            try:
+                h = hwid.get()
+                if FAKE:
+                    h.update(id="BDDA-1394-5D78-6D39", parts=["UUID mainboard", "Serial máy", "Serial mainboard", "Mã CPU"], weak=False)
+                r["pc"]["hwid"] = h
+            except Exception:               # noqa: BLE001
+                pass
+        return r
+
+    def _read_sysinfo0(self):
         if not IS_WIN or FAKE:
             return json.loads(json.dumps(self.FAKE_SYSINFO))
         script = r"""
@@ -4969,6 +4982,10 @@ class Api:
 
     def battery_report(self):
         return battery_report_html()
+
+    def hwid_info(self):
+        """Mã máy (Hardware ID) của máy đang chạy Win AIO: {id, name, parts, weak, maker, model}."""
+        return hwid.get()
 
     def refresh_sysinfo(self):
         self._e.sysinfo = None

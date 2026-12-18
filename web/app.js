@@ -836,6 +836,7 @@ function renderInfo() {
           <span class="chip"><i>👤</i>${esc(pc.user)}</span>
           <span class="chip cp" data-copy="${esc(pc.tag || "")}" title="Bấm để copy"><i>🏷️</i>Service Tag <b>${esc(pc.tag || "không có")}</b>${pc.tag ? " ⧉" : ""}</span>
           ${ip ? `<span class="chip cp" data-copy="${esc(ip)}" title="Bấm để copy"><i>🌐</i>IP <b>${esc(ip)}</b> ⧉</span>` : ""}
+          ${pc.hwid ? `<span class="chip cp hwid" data-copy="${esc(pc.hwid.id)}" title="Mã máy do Win AIO tính từ phần cứng (${esc(pc.hwid.parts.join(", "))}).&#10;Cùng máy luôn ra mã này, cài lại Windows không đổi; thay mainboard thì đổi.&#10;Dùng để khóa bản quyền theo máy.${pc.hwid.weak ? "&#10;⚠ Mainboard không có serial riêng: cài lại Windows mã có thể đổi." : ""}&#10;Bấm để copy"><i>🔑</i>Mã máy <b>${esc(pc.hwid.id)}</b>${pc.hwid.weak ? " ⚠" : ""} ⧉</span>` : ""}
         </div></div></div>
     <div class="hr">${ring("rCpu", "CPU", "#e0262a")}${ring("rRam", "RAM", "#2f7fa3")}${ring("rGpu", "GPU", "#7c3aed")}
       <div class="upt"><small>ĐÃ CHẠY</small><b id="upt">—</b><small id="ramtx"></small></div>
@@ -881,7 +882,7 @@ function renderInfo() {
 $("hero").addEventListener("click", e => { const c = e.target.closest(".cp"); if (c && c.dataset.copy) { copyLocal(c.dataset.copy); toast("Đã copy: " + c.dataset.copy); } });
 function sysText(si) {
   const pc = si.pc || {}, os = si.os || {}, cpu = si.cpu || {}, ram = si.ram || {}, bd = si.board || {};
-  return [`Tên máy: ${pc.name}`, `Model: ${pc.maker} ${pc.model} (${pc.type})`, `Service Tag: ${pc.tag || "-"}`, `Windows: ${os.name} ${os.ver} build ${os.build} ${os.arch}`,
+  return [`Tên máy: ${pc.name}`, `Model: ${pc.maker} ${pc.model} (${pc.type})`, `Service Tag: ${pc.tag || "-"}`, `Mã máy (Hardware ID): ${(pc.hwid || {}).id || "-"}`, `Windows: ${os.name} ${os.ver} build ${os.build} ${os.arch}`,
     `Bản quyền: ${os.license} · BitLocker C: ${os.bitlocker}`, `CPU: ${cpu.name} · ${cpu.cores} nhân ${cpu.threads} luồng`,
     `RAM: ${ram.total} GB ${ram.type || ""} ${ram.speed || ""} MT/s · ${(ram.sticks || []).map(x => x.size + " GB").join(" + ")} · ${ram.slots || "?"} khe`,
     ...(si.gpu || []).map(g => `GPU: ${g.name} · ${g.vram} GB${g.res ? " · " + g.res : ""}`),

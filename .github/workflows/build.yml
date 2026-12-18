@@ -48,6 +48,15 @@ jobs:
           assert not c.active and "mất thao tác từ xa" in L and "LỖI" not in L, "khong tu mo khi mat remote: " + L
           print("CURTAIN OK")
           '@ | python -
+      - name: Thu ma may (hwid.py) - doc SMBIOS, so voi WMI, on dinh
+        shell: pwsh
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          $u = (Get-CimInstance Win32_ComputerSystemProduct).UUID
+          $c = (Get-CimInstance Win32_Processor | Select-Object -First 1).ProcessorId
+          $b = (Get-CimInstance Win32_BaseBoard).SerialNumber
+          python -c "import hwid,re,sys; v,d=hwid.read_smbios(); i=hwid.parse(v,d); print('SMBIOS', bytes(v).hex(), i); u,c,b=sys.argv[1:4]; assert not u or i.get('uuid','').upper()==u.upper(), ('uuid',u,i); assert not c or i.get('cpu_id','').upper()==c.upper(), ('cpu',c,i); assert not b.strip() or i.get('board_serial','').strip()==b.strip(), ('board',b,i); r=hwid.get(); assert re.fullmatch(r'[0-9A-F]{4}(-[0-9A-F]{4}){3}', r['id']) and r==hwid.get(True) and hwid.check(r['id'].lower()); print('MA MAY OK', r)" "$u" "$c" "$b"
       - name: Thu Win11 Builder trong tool (w11b.py) - build ISO that bang DISM + IMAPI2, mo ISO kiem tra
         shell: pwsh
         timeout-minutes: 25

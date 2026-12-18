@@ -1804,3 +1804,6 @@ body.admin .abtn .cols{display:none}
 .ci-log .warn{color:#c2410c}.ci-log .err{color:#dc2626;font-weight:800}
 .ci-adv{border-top:1px dashed var(--border);margin-top:6px;padding-top:8px;display:flex;flex-direction:column;gap:8px}
 .ci-adv>b{font-size:13.5px}
+
+/* v7.8: Mã máy (Hardware ID) */
+.chip.hwid b{font-family:Consolas,ui-monospace,monospace;letter-spacing:.4px;color:#2563eb}
