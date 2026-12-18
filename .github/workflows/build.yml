@@ -19,12 +19,29 @@ jobs:
           python-version: "3.12"
       - name: Cai thu vien
         run: python -m pip install pywebview requests pyinstaller
-      - name: Lay ban moi nhat MaintenanceCurtain.exe de nhung vao tool (loi thi giu ban trong repo)
-        continue-on-error: true
+      - name: Thu man den may khach (curtain.py) - bat, mo khoa bang Shift+A x5 tu xa (phim gia lap), tu khoi phuc
         shell: pwsh
         run: |
-          Invoke-WebRequest -Uri "https://github.com/laocuumon1982-cpu/MaintenanceCurtain/releases/download/latest/MaintenanceCurtain.exe" -OutFile "$env:RUNNER_TEMP\mc.exe" -UseBasicParsing
-          if ((Get-Item "$env:RUNNER_TEMP\mc.exe").Length -gt 300000) { Copy-Item "$env:RUNNER_TEMP\mc.exe" embed\MaintenanceCurtain.exe -Force; "MaintenanceCurtain.exe: ban moi nhat" }
+          @'
+          import ctypes, time, tempfile, curtain
+          d = tempfile.mkdtemp()
+          c = curtain.Curtain(d)
+          print("preview", c.preview({"Title": "TEST", "Subtitle": "ci", "Progress": 40})); time.sleep(1.5)
+          r = c.start({"Title": "TEST", "Subtitle": "ci", "BlockKeyboard": True, "BlockMouse": False, "MuteSpeakers": True, "HideCursor": True,
+                       "HideTaskbar": True, "PressCount": 3, "UnlockHotkey": "+a", "TechIdleSeconds": 0})
+          print(r); time.sleep(1); assert c.active, "khong bat duoc"
+          u = ctypes.windll.user32
+          for _ in range(3):      # phim gia lap = giong phim tu remote (injected)
+              u.keybd_event(0x10, 0, 0, 0); u.keybd_event(0x41, 0, 0, 0); u.keybd_event(0x41, 0, 2, 0); u.keybd_event(0x10, 0, 2, 0); time.sleep(0.15)
+          for _ in range(30):
+              if not c.active: break
+              time.sleep(0.2)
+          print(c.status()["log"])
+          assert not c.active, "to hop mo khoa khong tat duoc man den"
+          c.start({"TechIdleSeconds": 2, "BlockKeyboard": False, "BlockMouse": False, "HideTaskbar": False, "HideCursor": False, "MuteSpeakers": False}); time.sleep(4.5)
+          assert not c.active, "khong tu mo khi mat remote"
+          print("CURTAIN OK")
+          '@ | python -
       - name: Dong goi 1 file exe
         run: python -m PyInstaller --noconfirm --clean --onefile --noconsole --uac-admin --name "Win AIO by Duy Anh" --icon icon.ico --add-data "icon.ico;." --add-data "web;web" --add-data "embed;embed" --add-data "seed;seed" --runtime-hook rth_seed.py --add-data "notes;notes" --collect-all webview --collect-all pythonnet --collect-all clr_loader win_aio.py
       - name: Chay thu exe (mo cua so, doc giao dien, ghi selftest.txt)

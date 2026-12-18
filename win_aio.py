@@ -36,9 +36,10 @@ import extra
 import apple
 import officex
 import fileown
+import curtain
 
 APP_TITLE = "WIN AIO"
-APP_VERSION = "v7.4"
+APP_VERSION = "v7.5"
 REPO = "laocuumon1982-cpu/WIN-AIO-SHARE"                       # nơi phát hành bản mới (nút Cập nhật)
 EXE_NAME = "Win AIO by Duy Anh.exe"
 IS_WIN = os.name == "nt"
@@ -3578,6 +3579,12 @@ class Api:
         self._level = ""                     # v5.8: "full" (thấy tất cả) hoặc "limited" (ẩn ACTIVE, KHO PHẦN MỀM)
         self._upd = {}
         self._quit_fn = None
+        if not getattr(Api, "CUR", None):          # 1 màn đen cho cả tool
+            Api.CUR = curtain.Curtain(DATA, log=self._e.log, on_change=self._cur_change)
+            try:
+                Api.CUR.recover()
+            except Exception:               # noqa: BLE001
+                pass
         if "--autorun" in sys.argv:          # v6.7: ISO làm bằng Custom ISO - lần đăng nhập đầu tự cài phần mềm đã chọn
             threading.Thread(target=self._autorun, daemon=True).start()
 
@@ -3670,11 +3677,50 @@ class Api:
     def llm_open(self, mode="tui"):
         return fileown.llm_open(mode)
 
-    def curtain_cfg(self):
-        return fileown.curtain_cfg()
+    # ---- v7.5: MÀN ĐEN MÁY KHÁCH chạy ngay trong Win AIO (code Maintenance Curtain chuyển sang Python - curtain.py)
+    def _cur_change(self, on):
+        """Bật màn đen -> thu nhỏ Win AIO (người remote vẫn mở lại được); tắt -> hiện lại."""
+        try:
+            w = self._app.win if self._app else None
+            if w:
+                w.minimize() if on else w.restore()
+        except Exception:                   # noqa: BLE001
+            pass
 
-    def curtain_save(self, cfg):
-        return fileown.curtain_save(cfg)
+    def cur_get(self):
+        c = dict(curtain.DEF)
+        c.update(self._s.cfg.get("curtain") or {})
+        return {"cfg": c, "templates": {k: list(v) for k, v in curtain.TEMPLATES.items()}, "status": self.CUR.status()}
+
+    def cur_save(self, cfg):
+        c = {k: v for k, v in (cfg or {}).items() if k in curtain.DEF}
+        self._s.cfg["curtain"] = {**(self._s.cfg.get("curtain") or {}), **c}
+        self._s.save_config()
+        return True
+
+    def cur_on(self, cfg):
+        self.cur_save(cfg)
+        return self.CUR.start(self.cur_get()["cfg"])
+
+    def cur_off(self):
+        return self.CUR.stop("nút Tắt / Xong")
+
+    def cur_preview(self, cfg):
+        return self.CUR.preview({**self.cur_get()["cfg"], **(cfg or {})})
+
+    def cur_apply(self, cfg):
+        self.cur_save(cfg)
+        return self.CUR.apply(self.cur_get()["cfg"])
+
+    def cur_bell(self):
+        return curtain.Curtain.bell()
+
+    def cur_status(self):
+        return self.CUR.status()
+
+    def cur_mini(self):
+        self._cur_change(True)
+        return True
 
     def ollama_info(self):
         return fileown.ollama_info()
@@ -4823,7 +4869,7 @@ class Api:
              "restore_user", "zalo_backup", "zalo_restore", "browser_backup", "browser_restore", "sha256_file", "iso_download", "wg_upgrades", "wg_upgrade",
              "fix_sfc", "fix_dism", "fix_wu", "fix_store", "fix_printer", "fix_all", "win11_tidy", "font_install", "apps_export",
              "apps_import", "apps_check_update", "drv_wu_scan", "drv_wu_install", "bench_disk", "bench_cpu", "ventoy_install", "ventoy_copy", "preset_run",
-             "mac_list", "mac_download", "ios_download", "irst_get", "wifi_get", "w11b_run", "embed_install", "rufus_run", "tools3u_run", "itunes_run", "avl_run", "winpeavl_run", "anhdv_run", "ciso_editions", "ciso_build", "ciso_get_iso", "tk_take", "tk_reset", "tk_delete", "llm_scan", "ollama_install", "ollama_pull", "curtain_run", "macoffice_dl", "macusb_get",
+             "mac_list", "mac_download", "ios_download", "irst_get", "wifi_get", "w11b_run", "embed_install", "rufus_run", "tools3u_run", "itunes_run", "avl_run", "winpeavl_run", "anhdv_run", "ciso_editions", "ciso_build", "ciso_get_iso", "tk_take", "tk_reset", "tk_delete", "llm_scan", "ollama_install", "ollama_pull", "macoffice_dl", "macusb_get",
              "lic_key", "lic_cid", "crack_clear", "win_clear_key", "to_volume", "off_remove", "off_tune"}
 
     def set_upg_n(self, n):
@@ -4848,9 +4894,9 @@ class Api:
             return mgr.job_start(label, self._apps_check_update, *args)
         if name == "ciso_build":
             return mgr.job_start(label, self._ciso_build, *args)
-        if name in ("tk_take", "tk_reset", "tk_delete", "llm_scan", "ollama_install", "ollama_pull", "curtain_run"):
+        if name in ("tk_take", "tk_reset", "tk_delete", "llm_scan", "ollama_install", "ollama_pull"):
             fn = {"tk_take": fileown.take, "tk_reset": fileown.reset, "tk_delete": fileown.delete, "llm_scan": fileown.llm_scan,
-                  "ollama_install": fileown.ollama_install, "ollama_pull": fileown.ollama_pull, "curtain_run": fileown.curtain_run}[name]
+                  "ollama_install": fileown.ollama_install, "ollama_pull": fileown.ollama_pull}[name]
             return mgr.job_start(label, fn, *args)
         if name == "ciso_get_iso":
             return mgr.job_start(label, self._ciso_get_iso, *args)
@@ -5074,6 +5120,11 @@ class App:
             os._exit(0)
 
     def _on_close(self):
+        try:
+            if getattr(Api, "CUR", None) and Api.CUR.active:
+                Api.CUR.stop("thoát Win AIO")
+        except Exception:                   # noqa: BLE001
+            pass
         self.eng.stop_flag.set()
         self.st.save_config(persist=False)        # chỉ lưu nếu đã có thư mục Data
 

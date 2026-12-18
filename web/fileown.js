@@ -255,47 +255,85 @@ function llmRender() {
     : `<div class="ai-empty">Không có model phù hợp${LLMQ.uc || LLMQ.q ? " với bộ lọc này" : ""}.</div>`;
 }
 
-/* ============================== MÀN ĐEN MÁY KHÁCH (Maintenance Curtain) ============================== */
-const CUR_HK = [["+a", "Shift + A"], ["^!+F12", "Ctrl + Alt + Shift + F12"], ["^!+m", "Ctrl + Alt + Shift + M"], ["#^F12", "Win + Ctrl + F12"]];
-const CUR_SW = [["BlockKeyboard", "⌨️ Khóa bàn phím của khách"], ["BlockMouse", "🖱️ Khóa chuột của khách"], ["MuteSpeakers", "🔇 Tắt tiếng loa"],
-  ["HideCursor", "👆 Ẩn con trỏ chuột"], ["HideTaskbar", "▁ Ẩn thanh Taskbar"], ["PreventSleep", "☕ Không cho máy ngủ"],
-  ["ExcludeFromCapture", "🙈 Bạn (qua remote) vẫn thấy desktop thật"], ["PureBlack", "⬛ Đen hoàn toàn (không chữ)"], ["AutoProgress", "⏳ Thanh tiến độ tự chạy"]];
+/* ============================== MÀN ĐEN MÁY KHÁCH - chạy ngay trong Win AIO (code Maintenance Curtain) ============================== */
+const CUR_KEYS = ["A", "B", "C", "D", "E", "S", "X", "Z", "F8", "F9", "F10", "F11", "F12", "Space", "Esc", "Pause"];
+const CUR_L = [["BlockKeyboard", "Khóa bàn phím khách"], ["BlockMouse", "Khóa chuột khách"], ["MuteSpeakers", "Tắt loa khách"], ["HideCursor", "Ẩn trỏ chuột"],
+  ["PreventSleep", "Chống máy sleep"], ["ExcludeFromCapture", "Ẩn màn đen khỏi remote (WDA)"], ["HideTaskbar", "Ẩn thanh taskbar khi bật"], ["DdcBrightness", "Hạ đèn nền 0% (DDC-CI, nếu hỗ trợ)"]];
+let CUR = null, curT = 0;
 async function curShow() {
-  const w = $("pwp-cur"); if (w.dataset.ok) return;
-  w.dataset.ok = 1;
-  const r = await api("curtain_cfg") || {cfg: {}}, c = r.cfg;
-  const hk = CUR_HK.some(h => h[0] === c.UnlockHotkey) ? CUR_HK : [...CUR_HK, [c.UnlockHotkey, c.UnlockHotkey + " (tự đặt)"]];
-  w.innerHTML = `
-  <div class="cur-hero"><div class="cur-scr"><b id="cuPT">${esc(c.Title)}</b><small id="cuPS">${esc(c.Subtitle)}</small><i></i></div>
-    <div class="cur-txt"><b>⬛ MÀN ĐEN MÁY KHÁCH · Maintenance Curtain</b>
-      <span>Remote sang máy khách (UltraViewer, TeamViewer, AnyDesk, RustDesk), chạy tool này <b>trên máy khách</b>:
-      màn hình của khách đen "đang bảo trì", bàn phím + chuột của khách bị khóa - <b>bạn vẫn thấy desktop và thao tác từ xa bình thường</b>.</span>
-      <span class="cur-safe">🛟 Không bao giờ kẹt khách: phím mở khóa dùng được ở cả 2 phía · tự mở sau thời gian tối đa · tự mở khi bạn rớt mạng quá lâu · tắt tool là trả lại phím chuột.</span>
-      <span class="muted">Cần Windows 10 bản 2004 trở lên · chỉ dùng khi khách đã đồng ý cho bạn remote.</span></div></div>
-  <div class="cur-grid">
-    <div class="cur-card"><div class="cur-h">📝 Nội dung trên màn đen</div>
-      <label>Tiêu đề<input id="cuTitle" value="${esc(c.Title)}"></label>
-      <label>Dòng phụ<input id="cuSub" value="${esc(c.Subtitle)}"></label>
-      <div class="cur-h" style="margin-top:6px">🔑 Mở khóa</div>
-      <div class="cur-row"><label>Phím mở khóa<select id="cuHk">${hk.map(h => `<option value="${esc(h[0])}"${h[0] === c.UnlockHotkey ? " selected" : ""}>${esc(h[1])}</option>`).join("")}</select></label>
-        <label>Nhấn liên tiếp<input id="cuN" type="number" min="1" max="10" value="${esc(c.PressCount)}"></label></div>
-      <div class="cur-row"><label>Tự mở sau tối đa (phút)<input id="cuMax" type="number" min="5" max="600" value="${esc(c.AutoRestoreMinutes)}"></label>
-        <label>Tự mở khi bạn không thao tác (giây)<input id="cuIdle" type="number" min="30" max="3600" value="${esc(c.TechIdleSeconds)}"></label></div>
-      <div class="muted">Màn đen không hiện phím mở khóa - nhớ báo khách khi cần.</div></div>
-    <div class="cur-card"><div class="cur-h">⚙️ Tính năng</div>
-      <div class="cur-sw">${CUR_SW.map(([k, t]) => `<label class="ci-chk"><input type="checkbox" data-k="${k}"${c[k] === "1" ? " checked" : ""}> ${t}</label>`).join("")}</div>
-      <div class="cur-acts"><button class="btn red shine big" id="cuGo">⬛ Mở Maintenance Curtain</button>
-        <button class="btn" id="cuSave">💾 Lưu cấu hình</button><button class="btn" id="cuDir" title="Mở thư mục chứa exe + config.ini để copy sang máy khách">📂 Thư mục (copy sang máy khách)</button>
-        <button class="btn" id="cuGh">🌐 GitHub</button></div>
-      <div class="muted" id="cuInfo">✔ Nhúng sẵn trong Win AIO - bấm là mở ngay, không cần tải.</div></div>
+  const w = $("pwp-cur");
+  if (!CUR) CUR = await api("cur_get");
+  if (!CUR) return;
+  const c = CUR.cfg, hk = c.UnlockHotkey || "+a", mods = (hk.match(/^[\^!+#]*/) || [""])[0], key = hk.slice(mods.length);
+  const tpl = Object.keys(CUR.templates);
+  w.innerHTML = `<div class="mc">
+    <div class="mc-top"><div class="mc-logo">🛡&nbsp; CURTAIN</div><span class="sp"></span>
+      <button class="mc-b blue" id="mcPow">BẬT MÀN ĐEN</button><button class="mc-b" id="mcBell" title="Kêu 2 tiếng bíp trên máy khách">Chuông</button>
+      <button class="mc-b" id="mcMini" title="Thu nhỏ Win AIO">Mini</button><button class="mc-b" id="mcDone" title="Tắt màn đen">Xong</button></div>
+    <div class="mc-cols">
+      <div><div class="mc-h">2. CÔ LẬP MÁY KHÁCH</div>
+        ${CUR_L.map(([k, t]) => `<label class="mc-c"><input type="checkbox" data-k="${k}"${c[k] ? " checked" : ""}> ${t}</label>`).join("")}
+        <div class="mc-m">Tự khôi phục an toàn khi thoát (kể cả Win AIO bị tắt ngang).</div></div>
+      <div><div class="mc-h">3. MÀN HÌNH ĐEN &amp; TIẾN ĐỘ</div>
+        <div class="mc-r"><span>Mẫu:</span><select id="mcTpl">${tpl.map(t => `<option${t === c.Template ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></div>
+        <div class="mc-r"><span>Tiêu đề:</span><input id="mcTitle" value="${esc(c.Title)}"></div>
+        <div class="mc-r"><span>Phụ đề:</span><input id="mcSub" value="${esc(c.Subtitle)}"></div>
+        <div class="mc-r"><span>Logo:</span><input id="mcLogo" value="${esc(c.LogoPath || "")}" placeholder="ảnh png / jpg (không bắt buộc)"><button class="mc-b sm" id="mcLogoP">Chọn...</button></div>
+        <div class="mc-r"><span>Tiến độ:</span><input id="mcProg" type="number" min="0" max="100" value="${+c.Progress || 0}" style="width:70px;flex:none"> %
+          <label class="mc-c in"><input type="checkbox" data-k="AutoProgress"${c.AutoProgress ? " checked" : ""}> Tự động</label></div>
+        <label class="mc-c"><input type="checkbox" data-k="PureBlack"${c.PureBlack ? " checked" : ""}> Đen tuyền (ẩn hết chữ/logo)</label>
+        <div class="mc-r"><button class="mc-b" id="mcApply">Áp dụng (đang bật)</button><button class="mc-b" id="mcPrev">Xem thử 3 giây</button></div></div>
+    </div>
+    <div class="mc-h">4. PHÍM MỞ KHÓA (2 phía)</div>
+    <div class="mc-r wrap"><label class="mc-c in"><input type="checkbox" id="mkC"${mods.includes("^") ? " checked" : ""}> Ctrl</label>
+      <label class="mc-c in"><input type="checkbox" id="mkA"${mods.includes("!") ? " checked" : ""}> Alt</label>
+      <label class="mc-c in"><input type="checkbox" id="mkS"${mods.includes("+") ? " checked" : ""}> Shift</label>
+      <span>Phím</span><select id="mkK">${(CUR_KEYS.includes(key.toUpperCase()) || CUR_KEYS.includes(key) ? CUR_KEYS : [key, ...CUR_KEYS]).map(k => `<option${k.toUpperCase() === key.toUpperCase() ? " selected" : ""}>${esc(k)}</option>`).join("")}</select>
+      <span>Số lần</span><select id="mkN">${[1, 2, 3, 4, 5, 6, 7, 8].map(n => `<option${n === +c.PressCount ? " selected" : ""}>${n}</option>`).join("")}</select>
+      <button class="mc-b" id="mcSave">Lưu</button></div>
+    <div class="mc-m" id="mcHk"></div>
+    <div class="mc-r wrap"><span>Tự mở sau (phút):</span><input id="mcMax" type="number" min="0" max="600" value="${+c.AutoRestoreMinutes}" style="width:80px;flex:none">
+      <span style="margin-left:18px">Mất remote &gt; (giây):</span><input id="mcIdle" type="number" min="0" max="3600" value="${+c.TechIdleSeconds}" style="width:80px;flex:none">
+      <span class="sp"></span><span class="mc-st" id="mcSt"></span></div>
+    <div class="mc-h">NHẬT KÝ HOẠT ĐỘNG</div><div class="mc-log" id="mcLog"></div>
+    <div class="mc-m">Chạy Win AIO <b>trên máy khách</b> (qua UltraViewer, TeamViewer, AnyDesk, RustDesk...) rồi bấm BẬT MÀN ĐEN. Khách thấy màn đen "đang bảo trì", phím chuột của khách bị khóa - bạn vẫn thấy desktop và thao tác từ xa. Cần Windows 10 bản 2004 trở lên · chỉ dùng khi khách đã đồng ý.</div>
   </div>`;
-  const read = () => { const o = {Title: $("cuTitle").value, Subtitle: $("cuSub").value, UnlockHotkey: $("cuHk").value, PressCount: $("cuN").value,
-    AutoRestoreMinutes: $("cuMax").value, TechIdleSeconds: $("cuIdle").value};
-    w.querySelectorAll(".cur-sw input").forEach(x => { o[x.dataset.k] = x.checked ? "1" : "0"; }); return Object.assign({}, c, o); };
-  $("cuTitle").oninput = () => { $("cuPT").textContent = $("cuTitle").value; };
-  $("cuSub").oninput = () => { $("cuPS").textContent = $("cuSub").value; };
-  $("cuSave").onclick = async () => { await api("curtain_save", read()); toast("💾 Đã lưu cấu hình Maintenance Curtain"); };
-  $("cuGo").onclick = async () => { const x = await runJob("curtain_run", "Maintenance Curtain", [read(), false]); if (x.ok) toast(x.result.text); };
-  $("cuDir").onclick = async () => { const x = await runJob("curtain_run", "Maintenance Curtain", [read(), true]); if (x.ok) toast(x.result.text); };
-  $("cuGh").onclick = () => api("open_url", "https://github.com/laocuumon1982-cpu/MaintenanceCurtain");
+  const read = () => {
+    const o = {Template: $("mcTpl").value, Title: $("mcTitle").value, Subtitle: $("mcSub").value, LogoPath: $("mcLogo").value.trim(),
+      Progress: Math.max(0, Math.min(100, +$("mcProg").value || 0)), AutoRestoreMinutes: +$("mcMax").value || 0, TechIdleSeconds: +$("mcIdle").value || 0,
+      UnlockHotkey: ($("mkC").checked ? "^" : "") + ($("mkA").checked ? "!" : "") + ($("mkS").checked ? "+" : "") + ($("mkK").value.length === 1 ? $("mkK").value.toLowerCase() : $("mkK").value),
+      PressCount: +$("mkN").value};
+    w.querySelectorAll("[data-k]").forEach(x => { o[x.dataset.k] = x.checked; });
+    return Object.assign(CUR.cfg, o);
+  };
+  const hkLbl = () => { const c2 = read(), m = c2.UnlockHotkey.match(/^[\^!+#]*/)[0];
+    $("mcHk").textContent = "Tổ hợp mở khóa hiện tại: " + [m.includes("^") && "Ctrl", m.includes("!") && "Alt", m.includes("+") && "Shift", $("mkK").value].filter(Boolean).join(" + ") +
+      `  ×${c2.PressCount}  (mở được từ cả máy khách lẫn remote)`; };
+  hkLbl(); ["mkC", "mkA", "mkS", "mkK", "mkN"].forEach(id => $(id).onchange = hkLbl);
+  $("mcTpl").onchange = () => { const t = CUR.templates[$("mcTpl").value]; if (t) { $("mcTitle").value = t[0]; $("mcSub").value = t[1]; } };
+  $("mcLogoP").onclick = async () => { const p = await api("pick_file_abs"); if (p) $("mcLogo").value = p; };
+  $("mcSave").onclick = async () => { await api("cur_save", read()); toast("💾 Đã lưu cấu hình màn đen"); };
+  $("mcPow").onclick = async () => {
+    const st = await api("cur_status");
+    if (st && st.active) { await api("cur_off"); return curPoll(); }
+    try { const r = await api("cur_on", read()); if (r) toast(r.text); } catch (e) { toast(String(e), "err"); }
+    curPoll();
+  };
+  $("mcDone").onclick = async () => { await api("cur_off"); curPoll(); };
+  $("mcBell").onclick = () => api("cur_bell");
+  $("mcMini").onclick = () => api("cur_mini");
+  $("mcPrev").onclick = async () => { const r = await api("cur_preview", read()); if (r) toast(r.text); };
+  $("mcApply").onclick = async () => { const st = await api("cur_status"); if (!st || !st.active) return toast("Chỉ dùng khi màn đen đang bật.", "err");
+    await api("cur_apply", read()); toast("Đã áp dụng lại nội dung màn đen"); };
+  curPoll();
+  clearInterval(curT);
+  curT = setInterval(() => { if (!$("pwp-cur").hidden && document.getElementById("pg-power").classList.contains("on")) curPoll(); }, 1500);
+}
+async function curPoll() {
+  const st = await api("cur_status"); if (!st || !$("mcPow")) return;
+  const b = $("mcPow"); b.textContent = st.active ? "TẮT MÀN ĐEN" : "BẬT MÀN ĐEN"; b.classList.toggle("red", st.active); b.classList.toggle("blue", !st.active);
+  const mm = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  $("mcSt").innerHTML = st.active ? `<b class="on">● ĐANG BẬT</b> ${mm(st.on_sec)} · đã chặn ${st.blocked} lần · tự mở sau ${mm(st.left_sec)}${st.idle_max ? ` · remote im lặng ${st.idle_sec}/${st.idle_max}s` : ""}`
+    : st.preview ? `<b class="pv">● Đang xem thử</b>` : `<b>○ Đang tắt</b>`;
+  $("mcLog").textContent = (st.log || []).join("\n"); $("mcLog").scrollTop = 1e6;
 }
