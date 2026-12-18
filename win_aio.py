@@ -38,7 +38,7 @@ import officex
 import fileown
 
 APP_TITLE = "WIN AIO"
-APP_VERSION = "v7.2"
+APP_VERSION = "v7.3"
 REPO = "laocuumon1982-cpu/WIN-AIO-SHARE"                       # nơi phát hành bản mới (nút Cập nhật)
 EXE_NAME = "Win AIO by Duy Anh.exe"
 IS_WIN = os.name == "nt"
@@ -160,6 +160,8 @@ CITPDF_SRC = r"github:Cuongyd196/cit-pdf|Windows-x64-Portable\.exe$"
 CAPCUT_SRC = "winget:ByteDance.CapCut"
 QUETGIA = ("📱", "HP360 - Tool so sánh giá", r"github:laocuumon1982-cpu/Quet-Gia-iPhone|^QuetGiaIPhone_v[\d.]+\.zip$", "",
            "Quét Giá iPhone của Duy Anh - so giá iPhone với các shop khác (bản portable, luôn lấy bản mới nhất)")
+CRD = ("🖥️", "Google Chrome Remote Desktop", "winget:Google.ChromeRemoteDesktopHost", "",
+       "Điều khiển máy từ xa bằng tài khoản Google, miễn phí. Cài xong vào remotedesktop.google.com/access để đặt tên máy + mã PIN")
 MCHAT = ("💬", "MChat", "winget:9NZ5W8JK40H1", "", "Zalo, Messenger, WhatsApp, Telegram\ntrong một app")
 PS_GROUP = "POWERSHELL"
 PS_BTNS = [("🔷", f"Lệnh PowerShell {i}", "ps:", "", "Bật Admin, bấm ✎ để đổi tên và nhập lệnh PowerShell") for i in range(1, 5)]
@@ -316,7 +318,7 @@ DEFAULT_GROUPS = [     # (tên nhóm, cột, [nút...]) - thứ tự trong cột
         ("🖥️", "TeamViewer", "winget:TeamViewer.TeamViewer", "", ""),
         ("🖥️", "AnyDesk", "winget:AnyDesk.AnyDesk", "", ""),
         RUSTDESK,
-        CURTAIN,
+        CRD,
     ]),
     ("ĐA PHƯƠNG TIỆN", 1, [
         ("🎞️", "OBS Studio", "winget:OBSProject.OBSStudio", "", ""),
@@ -1507,6 +1509,24 @@ class Store:
                 self.db.execute("UPDATE apps SET name=? WHERE src=? OR name=?", (QUETGIA[1], QUETGIA[2], "Hoàng Phát 360 - Tool so sánh giá"))
                 self.commit(persist=False)
             done.add("t66a")
+            self.cfg["migrated"] = sorted(done)
+            self.save_config(persist=False)
+        if "t73a" not in done:
+            # v7.3: HỖ TRỢ TỪ XA: bỏ nút "Bật màn hình đen máy khách" (đã có tab riêng trong Nguồn & Ổ USB), thay bằng Google Chrome Remote Desktop
+            with self.lock:
+                db = self.db
+                if not db.execute("SELECT 1 FROM apps WHERE src=?", (CRD[2],)).fetchone():
+                    old = db.execute("SELECT id, group_id, ord FROM apps WHERE src=? OR name=? LIMIT 1", (CURTAIN[2], CURTAIN[1])).fetchone()
+                    if old:
+                        db.execute("UPDATE apps SET icon=?, name=?, src=?, args=?, note=? WHERE id=?", CRD + (old[0],))
+                    else:
+                        g = db.execute("SELECT id FROM groups WHERE UPPER(TRIM(name))=? ORDER BY id LIMIT 1", ("HỖ TRỢ TỪ XA",)).fetchone()
+                        if g:
+                            n = db.execute("SELECT COALESCE(MAX(ord),-1)+1 FROM apps WHERE group_id=?", (g[0],)).fetchone()[0]
+                            db.execute("INSERT INTO apps(group_id, icon, name, src, args, note, ord) VALUES(?,?,?,?,?,?,?)", (g[0],) + CRD + (n,))
+                db.execute("DELETE FROM apps WHERE src=?", (CURTAIN[2],))
+                self.commit(persist=False)
+            done.add("t73a")
             self.cfg["migrated"] = sorted(done)
             self.save_config(persist=False)
         if "layout510" not in done:
