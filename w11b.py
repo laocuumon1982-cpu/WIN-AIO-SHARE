@@ -440,35 +440,46 @@ def Q(s):
 
 # IMAPI2 (có sẵn trong Windows) tạo ISO khi máy không có oscdimg: boot BIOS + UEFI, UDF (file > 4 GB).
 IMAPI_PS = r"""
-$ErrorActionPreference='Stop'
+$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'
 Add-Type -TypeDefinition @'
-using System; using System.IO; using System.Runtime.InteropServices; using System.Runtime.InteropServices.ComTypes;
+using System; using System.IO; using System.Collections.Generic; using System.Reflection;
+using System.Runtime.InteropServices; using System.Runtime.InteropServices.ComTypes;
 public static class W11BIso {
-  public static void Write(object stream, string path, long total) {
-    IStream img = (IStream)stream; byte[] buf = new byte[4 << 20]; IntPtr pr = Marshal.AllocHGlobal(4); long done = 0; long last = -1;
+  [DllImport("shlwapi.dll", CharSet = CharSet.Unicode, PreserveSig = false)]
+  static extern void SHCreateStreamOnFileEx(string f, uint mode, uint attr, [MarshalAs(UnmanagedType.Bool)] bool create, IStream tpl, out IStream s);
+  static object P(object o, string n) { return o.GetType().InvokeMember(n, BindingFlags.GetProperty, null, o, null); }
+  static void S(object o, string n, object v) { o.GetType().InvokeMember(n, BindingFlags.SetProperty, null, o, new object[] { v }); }
+  static object M(object o, string n, params object[] a) { return o.GetType().InvokeMember(n, BindingFlags.InvokeMethod, null, o, a); }
+  static object Boot(string f, int plat) {
+    object b = Activator.CreateInstance(Type.GetTypeFromProgID("IMAPI2FS.BootOptions"));
+    IStream s; SHCreateStreamOnFileEx(f, 0x20, 0, false, null, out s);
+    M(b, "AssignBootImage", s); S(b, "Manufacturer", "Microsoft"); S(b, "PlatformId", plat); S(b, "Emulation", 0); return b;
+  }
+  public static void Make(string dir, string path, string label, string etfs, string efi) {
+    object fsi = Activator.CreateInstance(Type.GetTypeFromProgID("IMAPI2FS.MsftFileSystemImage"));
+    M(fsi, "ChooseImageDefaultsForMediaType", 18); S(fsi, "FileSystemsToCreate", 4); S(fsi, "UDFRevision", 0x102); S(fsi, "VolumeName", label);
+    var boots = new List<object>();
+    if (File.Exists(etfs)) boots.Add(Boot(etfs, 0));
+    if (File.Exists(efi)) boots.Add(Boot(efi, 0xEF));
+    if (boots.Count == 1) S(fsi, "BootImageOptions", boots[0]);
+    else try { S(fsi, "BootImageOptionsArray", boots.ToArray()); }
+    catch (Exception e) { Console.WriteLine("Canh bao: khong ghep duoc boot BIOS + UEFI (" + e.GetBaseException().Message + ") -> ISO chi boot UEFI"); S(fsi, "BootImageOptions", boots[boots.Count - 1]); }
+    Console.WriteLine("IMAPI2: dang quet file...");
+    M(P(fsi, "Root"), "AddTree", dir, false);
+    Console.WriteLine("IMAPI2: dang ghi ISO...");
+    object res = M(fsi, "CreateResultImage");
+    IStream img = (IStream)P(res, "ImageStream");
+    long total = (long)(int)P(res, "TotalBlocks") * (int)P(res, "BlockSize"), done = 0, last = -1;
+    byte[] buf = new byte[4 << 20]; IntPtr pr = Marshal.AllocHGlobal(4);
     try { using (var fs = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 20)) {
       while (true) { img.Read(buf, buf.Length, pr); int n = Marshal.ReadInt32(pr); if (n <= 0) break; fs.Write(buf, 0, n); done += n;
         if (total > 0) { long pc = done * 1000 / total; if (pc != last) { last = pc; Console.WriteLine("[" + (pc / 10.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + "%]"); } } } } }
     finally { Marshal.FreeHGlobal(pr); }
+    Console.WriteLine("IMAPI2 OK");
   }
 }
 '@
-function Boot($f, $plat) {
-  $s = New-Object -ComObject ADODB.Stream; $s.Type = 1; $s.Open(); $s.LoadFromFile($f)
-  $b = New-Object -ComObject IMAPI2FS.BootOptions; $b.AssignBootImage($s); $b.Manufacturer = 'Microsoft'; $b.PlatformId = $plat; $b.Emulation = 0; $b
-}
-$fsi = New-Object -ComObject IMAPI2FS.MsftFileSystemImage
-$fsi.ChooseImageDefaultsForMediaType(18); $fsi.FileSystemsToCreate = 4; $fsi.UDFRevision = 0x102; $fsi.VolumeName = $env:W11B_LABEL
-$boots = @()
-if (Test-Path -LiteralPath $env:W11B_ETFS) { $boots += Boot $env:W11B_ETFS 0 }
-if (Test-Path -LiteralPath $env:W11B_EFI) { $boots += Boot $env:W11B_EFI 0xEF }
-if ($boots.Count -eq 1) { $fsi.BootImageOptions = $boots[0] } else { $fsi.BootImageOptionsArray = $boots }
-'IMAPI2: dang quet file...'
-$fsi.Root.AddTree($env:W11B_DIR, $false)
-'IMAPI2: dang ghi ISO...'
-$r = $fsi.CreateResultImage()
-[W11BIso]::Write($r.ImageStream, $env:W11B_OUT, [long]$r.TotalBlocks * [long]$r.BlockSize)
-'IMAPI2 OK'
+[W11BIso]::Make($env:W11B_DIR, $env:W11B_OUT, $env:W11B_LABEL, $env:W11B_ETFS, $env:W11B_EFI)
 """
 
 
@@ -592,7 +603,7 @@ class Builder:
             self.log("  " + t, "dim")
 
     def ps(self, script, cap=None, timeout=120, quiet=True, ignore_cancel=False, env=None):
-        enc = base64.b64encode(script.encode("utf-16-le")).decode()
+        enc = base64.b64encode(("$ProgressPreference='SilentlyContinue'; " + script).encode("utf-16-le")).decode()
         return self.run(POWERSHELL, f"-NoProfile -ExecutionPolicy Bypass -EncodedCommand {enc}", cap=cap, timeout=timeout,
                         quiet=quiet, ignore_cancel=ignore_cancel, env=env)
 
