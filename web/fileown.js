@@ -287,7 +287,7 @@ async function curShow() {
       <div class="cur-acts"><button class="btn red shine big" id="cuGo">⬛ Mở Maintenance Curtain</button>
         <button class="btn" id="cuSave">💾 Lưu cấu hình</button><button class="btn" id="cuDir" title="Mở thư mục chứa exe + config.ini để copy sang máy khách">📂 Thư mục (copy sang máy khách)</button>
         <button class="btn" id="cuGh">🌐 GitHub</button></div>
-      <div class="muted" id="cuInfo">${r.has ? `Đã có trong Data\\Tools\\MaintenanceCurtain (tải ngày ${esc(r.date)}), tool tự lấy bản mới sau 3 ngày.` : "Bấm Mở: tool tự tải bản mới nhất từ GitHub (vài MB)."}</div></div>
+      <div class="muted" id="cuInfo">✔ Nhúng sẵn trong Win AIO - bấm là mở ngay, không cần tải.</div></div>
   </div>`;
   const read = () => { const o = {Title: $("cuTitle").value, Subtitle: $("cuSub").value, UnlockHotkey: $("cuHk").value, PressCount: $("cuN").value,
     AutoRestoreMinutes: $("cuMax").value, TechIdleSeconds: $("cuIdle").value};
