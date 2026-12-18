@@ -10,7 +10,7 @@ const PK_EXTRA = [
   ["💿", "AVL Win Master", "Kho bộ cài WIN › Công cụ USB boot", "iso", "AVL Win Master", "avl"],
   ["💿", "AVL WinPE 26H2 - tải ISO cứu hộ", "Kho bộ cài WIN › Công cụ USB boot", "iso", "AVL WinPE", "winpe avl cuu ho"],
   ["💿", "Anhdv Boot", "Kho bộ cài WIN › Công cụ USB boot", "iso", "Anhdv Boot", "anhdv"],
-  ["🏗️", "Win11 Builder - thêm driver RST / Wi-Fi vào ISO", "Kho bộ cài WIN › Công cụ USB boot", "iso", "Win11 Builder", "w11b builder"],
+  ["🏗️", "Win11 Builder - thêm driver RST / Wi-Fi, KB, font, tiếng Việt vào ISO", "Kho bộ cài WIN › Custom ISO", "ciso", "", "w11b builder iso"],
   ["🧩", "Kho Driver Intel RST (IRST) + Wi-Fi Intel", "Kho bộ cài WIN", "iso", "IRST", "rst vmd raid driver wifi intel"],
   ["⬇", "Tải ISO Windows 10 / 11 chính chủ Microsoft", "Kho bộ cài WIN", "iso", "", "iso windows download fido microsoft"],
   ["🛠️", "Custom ISO - tạo bộ cài Windows riêng", "Custom ISO", "ciso", "", "custom iso build ntlite bloatware tich hop"],

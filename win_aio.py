@@ -36,10 +36,11 @@ import extra
 import apple
 import officex
 import fileown
+import w11b
 import curtain
 
 APP_TITLE = "WIN AIO"
-APP_VERSION = "v7.6"
+APP_VERSION = "v7.7"
 REPO = "laocuumon1982-cpu/WIN-AIO-SHARE"                       # nơi phát hành bản mới (nút Cập nhật)
 EXE_NAME = "Win AIO by Duy Anh.exe"
 IS_WIN = os.name == "nt"
@@ -3585,6 +3586,7 @@ class Api:
                 Api.CUR.recover()
             except Exception:               # noqa: BLE001
                 pass
+            shutil.rmtree(Path(DATA) / "Tools" / "Win11Builder", ignore_errors=True)   # v7.7: Win11 Builder chạy trong tool, bỏ exe cũ
         if "--autorun" in sys.argv:          # v6.7: ISO làm bằng Custom ISO - lần đăng nhập đầu tự cài phần mềm đã chọn
             threading.Thread(target=self._autorun, daemon=True).start()
 
@@ -3638,7 +3640,8 @@ class Api:
                 "tweaks": ["nobitlocker", "noads", "showext", "nofaststart", "oldmenu", "numlock", "noedgefirst"],
                 "ctx": ["takeown", "cmdhere", "pshere", "copyto", "moveto", "restartexp"],
                 "appx": None, "apps": [], "pcname": "", "user": "Admin", "pass": "", "tpm": True, "msa": True, "out_dir": "",
-                "drivers": True, "wifi_auto": True, "lang": "English", "open_done": True, "offline": False}
+                "drivers": True, "wifi_auto": True, "lang": "English", "open_done": True, "offline": False,
+                "x_other": "", "x_updates": "", "x_fonts": "", "x_lang": "", "x_lang_def": True, "x_script": ""}
 
     def ciso_info(self):
         st = dict(self.CISO_DEF)
@@ -3721,6 +3724,14 @@ class Api:
     def cur_mini(self):
         self._cur_change(True)
         return True
+
+    def img_data(self, path):
+        """v7.7: ảnh logo cho khung xem trước màn đen (chỉ file ảnh, tối đa 4 MB) -> data URL."""
+        p = Path(str(mgr.absp(path or "")))
+        ext = p.suffix.lower().lstrip(".")
+        if ext not in ("png", "jpg", "jpeg", "gif", "bmp") or not p.is_file() or p.stat().st_size > 4 << 20:
+            return None
+        return f"data:image/{'jpeg' if ext == 'jpg' else ext};base64," + base64.b64encode(p.read_bytes()).decode()
 
     def ollama_info(self):
         return fileown.ollama_info()
@@ -3843,25 +3854,29 @@ class Api:
                     (f"; cài qua mạng: {', '.join(skip)}" if skip else ""), "ok" if ok else "warn")
         return {"ok": ok, "skip": skip, "size": tot}
 
-    def _ciso_watch(self, h, out, wd):
-        """Chờ Win11 Builder build xong (tiến trình thoát) -> báo kết quả trong Nhật ký + thanh dưới tab Custom ISO."""
+    def _ciso_thread(self, b):
+        """v7.7: Win11 Builder chạy ngay trong Win AIO (w11b.py) - tiến độ + nhật ký hiện ở thanh dưới tab Custom ISO."""
         R = self._ciso_run
-        t0 = time.time()
         try:
-            if h:
-                ctypes.windll.kernel32.WaitForSingleObject(h, 0xFFFFFFFF)
-                ctypes.windll.kernel32.CloseHandle(h)
-        except Exception:                   # noqa: BLE001
-            pass
-        mins = int((time.time() - t0) / 60)
-        if out.exists() and out.stat().st_size > 500_000_000:
-            R.update({"phase": "done", "ok": True, "text": f"✔ Đã tạo xong {out.name} ({out.stat().st_size / 1e9:.2f} GB) sau {mins} phút"})
-            self._e.log(f"💿 Custom ISO: {R['text']} → {out}", "ok")
-            if (self.ciso_info()["state"] or {}).get("open_done", True) and IS_WIN:
-                subprocess.Popen(["explorer", "/select,", str(out)])
-        else:
-            R.update({"phase": "fail", "ok": False, "text": "Win11 Builder đã đóng nhưng không thấy file ISO - xem log trong Win11 Builder."})
-            self._e.log("💿 Custom ISO: " + R["text"], "warn")
+            r = b.build()
+        except Exception as e:              # noqa: BLE001
+            r = {"ok": False, "text": "Build lỗi: " + str(e)}
+        R.update({"phase": "done" if r.get("ok") else "fail", "ok": bool(r.get("ok")), "text": r["text"], "pct": 100 if r.get("ok") else R.get("pct", 0)})
+        self._e.log("💿 Custom ISO: " + r["text"] + (f" → {r['out']}" if r.get("ok") else ""), "ok" if r.get("ok") else "warn")
+        self._ciso_b = None
+        if r.get("ok") and (self.ciso_info()["state"] or {}).get("open_done", True) and IS_WIN:
+            subprocess.Popen(["explorer", "/select,", r["out"]])
+
+    def ciso_cancel(self):
+        b = getattr(self, "_ciso_b", None)
+        if not b:
+            return False
+        if FAKE:
+            b.set()
+            return True
+        b.stop()
+        self._ciso_run["text"] = "Đang hủy và dọn dẹp..."
+        return True
 
     def ciso_save(self, st):
         cur = dict(self._s.cfg.get("custom_iso") or {})
@@ -3878,8 +3893,9 @@ class Api:
         iso = str(mgr.absp(st.get("iso") or ""))
         if not st.get("iso") or (not FAKE and not Path(iso).is_file()):
             raise RuntimeError("Hãy chọn file ISO Windows gốc.")
-        j["pct"], j["text"] = -1, "Chuẩn bị Win11 Builder..."
-        exe, wd, tag = extra.w11b_prepare(j)
+        if getattr(self, "_ciso_b", None):
+            raise RuntimeError("Đang build một ISO khác - đợi xong hoặc bấm ⏹ Hủy build.")
+        j["pct"], j["text"] = -1, "Chuẩn bị build..."
         out_dir = Path(mgr.absp(st.get("out_dir"))) if st.get("out_dir") else Path(DATA) / "ISO"
         ed = (st.get("edition") or "").strip()
         tagname = re.sub(r"[^A-Za-z0-9]+", "_", ed.replace("Windows ", "Win")).strip("_") or "Windows"
@@ -3944,45 +3960,66 @@ class Api:
             if free < need:
                 raise RuntimeError(f"Ổ chứa {out_dir} chỉ còn {free / 1e9:.0f} GB trống, cần khoảng {need / 1e9:.0f} GB để build. "
                                    "Dọn bớt hoặc chọn ổ khác trong ⚙ Thiết lập ISO.")
-        cfgp = wd / "config.json"
-        try:
-            c = json.loads(cfgp.read_text(encoding="utf-8")) if cfgp.exists() else {}
-        except Exception:                   # noqa: BLE001
-            c = {}
-        b = lambda v: "1" if v else "0"     # noqa: E731
-        c.update({
-            "iso": iso, "out": str(out), "keep_edition": ed, "folder": folder, "script": script, "shortcuts": shortcuts,
-            "autoapp": "", "tweaks_set": "1", "tweaks": ",".join(st.get("tweaks") or []), "ctx_set": "1", "ctx": ",".join(st.get("ctx") or []),
-            "appx_set": "1", "appx": ",".join(st.get("appx") or []), "ua_enable": "1", "ua_timezone": st.get("tz") or "SE Asia Standard Time",
-            "ua_edition": ed.replace("Windows 11 ", "").replace("Windows 10 ", ""), "ua_pcname": st.get("pcname") or "",
-            "ua_user": st.get("user") or "", "ua_pass": st.get("pass") or "", "ua_bypass_tpm": b(st.get("tpm", True)),
-            "ua_bypass_msa": b(st.get("msa", True)), "optimize": b(st.get("optimize", True)), "cleanup": b(st.get("cleanup", True))})
-        for k in ("CoreUltra3", "Gen12-15", "Gen10-11", "Gen8-9"):
-            c["rst_" + k] = drv["rst"].get(k, "")
-        c["wifi"] = drv.get("wifi", "")
+        ua = {"tz": st.get("tz") or "SE Asia Standard Time", "edition": ed, "pcname": st.get("pcname") or "", "user": st.get("user") or "",
+              "pass": st.get("pass") or "", "tpm": bool(st.get("tpm", True)), "msa": bool(st.get("msa", True))}
         if wifi.get("ssid"):
-            c.update({"ua_wifi_ssid": wifi["ssid"], "ua_wifi_pass": wifi.get("pass", ""), "ua_wifi_sec": wifi.get("sec") or "WPA2PSK"})
-        elif st.get("wifi_auto", True):
-            c.update({"ua_wifi_ssid": "", "ua_wifi_pass": ""})
+            ua.update({"wifi_ssid": wifi["ssid"], "wifi_pass": wifi.get("pass", ""), "wifi_sec": wifi.get("sec") or "WPA2PSK"})
+        absx = lambda k: str(mgr.absp(st[k])) if (st.get(k) or "").strip() else ""      # noqa: E731
+        job = {"iso": iso, "out": str(out), "edition": ed, "rst": drv.get("rst") or {}, "wifi": drv.get("wifi", ""), "folder": folder,
+               "shortcuts": [{"rel": EXE_NAME, "name": "Win AIO by Duy Anh", "desktop": True, "startup": False}] if shortcuts else [],
+               "script": script, "scripts": [absx("x_script")] if absx("x_script") else [], "other": absx("x_other"), "updates": absx("x_updates"),
+               "fonts": absx("x_fonts"), "lang_dir": absx("x_lang"), "lang_default": bool(st.get("x_lang_def", True)),
+               "tweaks": st.get("tweaks") or [], "ctx": st.get("ctx") or [], "appx": st.get("appx") or [], "ua": ua,
+               "optimize": bool(st.get("optimize", True)), "cleanup": bool(st.get("cleanup", True))}
         extra_txt = (f" · tải sẵn {len(off['ok'])} bộ cài" if names and off.get("ok") else "") + (f" · driver {drv['text']}" if drv.get("wifi") else "") + (f" · Wi-Fi {wifi['ssid']}" if wifi.get("ssid") else "")
-        self._ciso_run = {"phase": "build", "ok": None, "out": str(out), "t0": time.time(),
-                          "text": f"Win11 Builder đang build {out.name}{extra_txt}"}
+        R = self._ciso_run = {"phase": "build", "ok": None, "out": str(out), "t0": time.time(), "pct": 0, "step": "Chuẩn bị...", "log": [],
+                              "text": f"Đang build {out.name}{extra_txt}"}
+
+        def _log(t, kind=""):
+            R["log"].append({"t": time.strftime("%H:%M:%S"), "s": t, "k": kind})
+            del R["log"][:-400]
+            if kind in ("step", "ok", "warn", "err") and not t.startswith("  "):
+                self._e.log("💿 " + t.strip("■ "), {"step": "dim"}.get(kind, kind))
+
+        def _prog(p, t):
+            R["pct"], R["step"] = p, t
         if FAKE:
-            j["text"] = "Chạy thử: đã ghi config.json cho Win11 Builder"
-            self._ciso_last = c
-            threading.Timer(6, lambda: self._ciso_run.update({"phase": "done", "ok": True, "text": f"✔ Đã tạo xong {out.name} (5.62 GB) sau 18 phút"})).start()
-            return {"text": f"Chạy thử: Win11 Builder {tag} sẽ build {out.name}" + (f" kèm {len(names)} phần mềm" if names else "") + ".",
+            self._ciso_last = job
+            stop = threading.Event()
+            self._ciso_b = stop
+
+            def fake_run():
+                steps = ["Dọn dẹp", "Chuẩn bị driver và font", "Chép file từ ISO", "Giữ lại các phiên bản đã chọn", "Thêm RST vào boot.wim (màn hình cài Win)",
+                         "Tùy biến install.wim (driver, cập nhật, app, tinh chỉnh...)", "Tối ưu dung lượng install.wim", "Tạo file ISO"]
+                for n, nm in enumerate(steps):
+                    _log("■ " + nm, "step")
+                    for f in range(5):
+                        if stop.is_set():
+                            R.update({"phase": "fail", "ok": False, "text": "Đã hủy build."})
+                            self._ciso_b = None
+                            return _log("Đã hủy.", "warn")
+                        _prog(round((n + f / 5) / len(steps) * 100, 1), f"Bước {n + 1}/{len(steps)}: {nm} — {f * 20}%")
+                        _log(f"  > dism.exe /English ... ({f * 20}%)", "dim")
+                        time.sleep(0.25)
+                R.update({"phase": "done", "ok": True, "pct": 100, "text": f"✔ Đã tạo xong {out.name} (5.62 GB) sau 18:04"})
+                _log("HOÀN TẤT (18:04): " + str(out), "ok")
+                self._ciso_b = None
+            threading.Thread(target=fake_run, daemon=True).start()
+            return {"text": f"Chạy thử: đang build {out.name}" + (f" kèm {len(names)} phần mềm" if names else "") + " (Win11 Builder chạy ngay trong Win AIO).",
                     "out": str(out), "apps": names}
         out_dir.mkdir(parents=True, exist_ok=True)
-        wd.mkdir(parents=True, exist_ok=True)
-        cfgp.write_text(json.dumps(c, ensure_ascii=False, indent=2), encoding="utf-8")
-        h = _shell_runas(str(exe), "--autobuild", str(wd))
-        threading.Thread(target=self._ciso_watch, args=(h, out, wd), daemon=True).start()
-        self._e.log(f"💿 Custom ISO: đã mở Win11 Builder {tag}, đọc ISO xong sẽ tự build → {out}{extra_txt}", "ok")
-        return {"text": f"Đã mở Win11 Builder {tag}: đọc ISO xong tự build, ISO xuất ra {out}" +
+        b = w11b.Builder(job, _log, _prog)
+        err = b.prepare()
+        if err:
+            self._ciso_run = None
+            raise RuntimeError(err)
+        self._ciso_b = b
+        threading.Thread(target=self._ciso_thread, args=(b,), daemon=True, name="ciso").start()
+        self._e.log(f"💿 Custom ISO: bắt đầu build ngay trong Win AIO → {out}{extra_txt}", "ok")
+        return {"text": f"Đang build ngay trong Win AIO (Win11 Builder {w11b.VERSION}), ISO xuất ra {out}" +
                         (f". Cài Win xong, Win AIO tự cài {len(names)} phần mềm ở lần đăng nhập đầu" +
                          (f" ({len(off['ok'])} bộ cài có sẵn trong ISO, không cần mạng" + (f"; {len(off['skip'])} cài qua mạng)" if off.get('skip') else ")")
-                          if off.get("ok") else " (cần mạng)") + "." if names else "."),
+                          if off.get("ok") else " (cần mạng)") + "." if names else ".") + " Theo dõi tiến độ ở thanh dưới tab Custom ISO.",
                 "out": str(out), "apps": names}
 
     def ui_scale_save(self, v):
@@ -4869,7 +4906,7 @@ class Api:
              "restore_user", "zalo_backup", "zalo_restore", "browser_backup", "browser_restore", "sha256_file", "iso_download", "wg_upgrades", "wg_upgrade",
              "fix_sfc", "fix_dism", "fix_wu", "fix_store", "fix_printer", "fix_all", "win11_tidy", "font_install", "apps_export",
              "apps_import", "apps_check_update", "drv_wu_scan", "drv_wu_install", "bench_disk", "bench_cpu", "ventoy_install", "ventoy_copy", "preset_run",
-             "mac_list", "mac_download", "ios_download", "irst_get", "wifi_get", "w11b_run", "embed_install", "rufus_run", "tools3u_run", "itunes_run", "avl_run", "winpeavl_run", "anhdv_run", "ciso_editions", "ciso_build", "ciso_get_iso", "tk_take", "tk_reset", "tk_delete", "llm_scan", "ollama_install", "ollama_pull", "macoffice_dl", "macusb_get",
+             "mac_list", "mac_download", "ios_download", "irst_get", "wifi_get", "embed_install", "rufus_run", "tools3u_run", "itunes_run", "avl_run", "winpeavl_run", "anhdv_run", "ciso_editions", "ciso_build", "ciso_get_iso", "tk_take", "tk_reset", "tk_delete", "llm_scan", "ollama_install", "ollama_pull", "macoffice_dl", "macusb_get",
              "lic_key", "lic_cid", "crack_clear", "win_clear_key", "to_volume", "off_remove", "off_tune"}
 
     def set_upg_n(self, n):

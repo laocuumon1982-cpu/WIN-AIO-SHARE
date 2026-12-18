@@ -1163,55 +1163,6 @@ def rufus_run(j):
     return {"text": f"Đã mở Rufus {tag.lstrip('v')} (bản portable, lưu trong Data\\Tools\\Rufus)."}
 
 
-# ================================================================ WIN11 BUILDER (Kho bộ cài WIN) - bản TEST v6.0
-W11B = r"github:laocuumon1982-cpu/Win11-Builder|^Win11Builder\.exe$"
-
-
-W11B_ZIP = "Win11Builder_v1.17.zip"      # bản TEST: Win11 Builder nhúng sẵn trong tool (không lấy trên GitHub)
-
-
-def w11b_run(j):
-    """Mở Win11 Builder bằng quyền Admin: lấy bản nhúng sẵn trong tool (không có thì tải bản mới nhất từ GitHub)."""
-    exe, d, tag = w11b_prepare(j)
-    if fake():
-        return {"text": f"Đã mở Win11 Builder {tag} (chạy thử)."}
-    ctypes.windll.shell32.ShellExecuteW(None, "runas", str(exe), None, str(d), 1)
-    return {"text": f"Đã mở Win11 Builder {tag} (quyền Admin) - lưu trong Data\\Tools\\Win11Builder."}
-
-
-def w11b_prepare(j):
-    """Giải nén / tải Win11 Builder vào Data\\Tools\\Win11Builder\\<bản>, trả (exe, thư mục, bản). Giữ config.json của bản cũ."""
-    emb = _embed_file(W11B_ZIP)
-    if emb.exists() or fake():
-        url, tag = "", "v" + re.search(r"v([\d.]+)\.zip$", W11B_ZIP).group(1)
-    else:
-        j["pct"], j["text"] = -1, "Đang hỏi bản Win11 Builder mới nhất..."
-        url, tag = H["gh"](W11B)
-    if fake():
-        time.sleep(0.5)
-        d = Path(H["data"]) / "Tools" / "Win11Builder" / tag
-        return d / "Win11Builder.exe", d, tag
-    root = data_dir("Tools", "Win11Builder")
-    d = root / (re.sub(r"[^\w.-]", "_", tag) or "latest")
-    exe = d / "Win11Builder.exe"
-    if not exe.exists():
-        d.mkdir(parents=True, exist_ok=True)
-        if url:
-            import apple
-            apple.dl_files(j, [{"name": "Win11Builder.exe", "url": url, "size": 0}], d, "Win11 Builder " + tag)
-        else:
-            j["pct"], j["text"] = -1, "Đang giải nén Win11 Builder nhúng sẵn..."
-            with zipfile.ZipFile(emb) as z:
-                n = next(x for x in z.namelist() if x.lower().endswith("win11builder.exe"))
-                exe.write_bytes(z.read(n))
-        for old in root.iterdir():                  # bỏ bản cũ (giữ config.json của bản cũ: chép sang bản mới)
-            if old.is_dir() and old != d:
-                if (old / "config.json").exists() and not (d / "config.json").exists():
-                    shutil.copy2(old / "config.json", d / "config.json")
-                shutil.rmtree(old, ignore_errors=True)
-    return exe, d, tag
-
-
 # ================================================================ CUSTOM ISO (v6.7)
 # Giao diện 3 cột trong Win AIO (Tuỳ chỉnh Windows · Gỡ bloatware · Tích hợp phần mềm); phần build dùng Win11 Builder
 # (nhúng sẵn) chạy với --autobuild. Danh mục tuỳ chỉnh / bloatware / múi giờ lấy đúng theo Win11 Builder v1.17.

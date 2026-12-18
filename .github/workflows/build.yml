@@ -48,6 +48,12 @@ jobs:
           assert not c.active and "mất thao tác từ xa" in L and "LỖI" not in L, "khong tu mo khi mat remote: " + L
           print("CURTAIN OK")
           '@ | python -
+      - name: Thu Win11 Builder trong tool (w11b.py) - build ISO that bang DISM + IMAPI2, mo ISO kiem tra
+        shell: pwsh
+        timeout-minutes: 25
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python -X utf8 selftest_w11b.py
       - name: Dong goi 1 file exe
         run: python -m PyInstaller --noconfirm --clean --onefile --noconsole --uac-admin --name "Win AIO by Duy Anh" --icon icon.ico --add-data "icon.ico;." --add-data "web;web" --add-data "embed;embed" --add-data "seed;seed" --runtime-hook rth_seed.py --add-data "notes;notes" --collect-all webview --collect-all pythonnet --collect-all clr_loader win_aio.py
       - name: Chay thu exe (mo cua so, doc giao dien, ghi selftest.txt)

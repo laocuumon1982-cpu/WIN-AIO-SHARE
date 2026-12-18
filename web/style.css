@@ -1752,22 +1752,55 @@ body.admin .abtn .cols{display:none}
 .cur-sw{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px}
 .cur-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.btn.big{padding:10px 18px;font-size:14px}
 @media (max-width:1300px){.cur-grid{grid-template-columns:1fr}.cur-scr{width:260px}}
-/* v7.5: Màn đen máy khách (giao diện kiểu Maintenance Curtain) */
-.mc{background:#0e1726;color:#e6eaf2;border-radius:16px;padding:16px 20px;display:flex;flex-direction:column;gap:10px;max-width:1100px;border:1px solid #26324c;box-shadow:0 10px 30px rgba(2,6,23,.35)}
-.mc-top{display:flex;align-items:center;gap:8px;padding-bottom:12px;border-bottom:1px solid #26324c}
-.mc-logo{font:800 26px/1 "Segoe UI",sans-serif;letter-spacing:.5px}.mc .sp{flex:1}
-.mc-b{background:#223052;color:#e6eaf2;border:1px solid #33456e;border-radius:4px;padding:9px 16px;font:700 15px "Segoe UI",sans-serif;cursor:pointer}
-.mc-b:hover{filter:brightness(1.2)}.mc-b.sm{padding:5px 10px;font-size:13px}
-.mc-b.blue{background:#2563eb;border-color:#2563eb;min-width:200px;font-size:17px}.mc-b.red{background:#e05a5a;border-color:#e05a5a;min-width:200px;font-size:17px}
-.mc-cols{display:grid;grid-template-columns:1fr 1.15fr;gap:24px;padding-bottom:10px;border-bottom:1px solid #26324c}
-.mc-h{color:#3b82f6;font:800 16px "Segoe UI",sans-serif;margin:4px 0 8px}
-.mc-c{display:flex;align-items:center;gap:8px;font-size:15px;margin:6px 0;cursor:pointer}.mc-c.in{display:inline-flex;margin:0 6px 0 0}
-.mc-c input{width:17px;height:17px;accent-color:#2563eb}
-.mc-m{color:#8a94a6;font-size:12.5px}.mc-m b{color:#e6eaf2}
-.mc-r{display:flex;align-items:center;gap:8px;margin:7px 0;font-size:14.5px}.mc-r.wrap{flex-wrap:wrap}
-.mc-r>span:first-child{min-width:64px}
-.mc-r input:not([type=checkbox]),.mc-r select{flex:1;min-width:0;height:34px;background:#16233b;color:#e6eaf2;border:1px solid #33456e;border-radius:4px;padding:0 10px;font:14px "Segoe UI",sans-serif}
-.mc-r select{flex:none;min-width:90px}#mcTpl{flex:1}
-.mc-st{font-size:13px;color:#8a94a6}.mc-st b{color:#e6eaf2}.mc-st b.on{color:#22c55e}.mc-st b.pv{color:#e0982a}
-.mc-log{background:#0a1020;color:#22c55e;font:12.5px/1.55 Consolas,monospace;border:1px solid #26324c;border-radius:4px;padding:8px 10px;min-height:110px;max-height:180px;overflow:auto;white-space:pre-wrap}
+/* v7.7: Màn đen máy khách - khung xem trước + tông màu Win AIO */
+.mc{display:flex;flex-direction:column;gap:12px;max-width:1180px;width:100%}
+.mc-hero{display:flex;gap:18px;align-items:stretch;background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px;box-shadow:var(--shadow)}
+.mc-scr{width:360px;flex:none;aspect-ratio:16/9;background:#000;border-radius:12px;border:7px solid #1f2937;box-shadow:0 10px 24px rgba(15,23,42,.28);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:16px;text-align:center;position:relative;overflow:hidden}
+.mc-scr.live{border-color:#dc2626;box-shadow:0 0 0 3px rgba(220,38,38,.25),0 10px 24px rgba(15,23,42,.28)}
+.mc-scr.live::after{content:"● ĐANG BẬT";position:absolute;top:6px;right:8px;color:#f87171;font:800 10px "Segoe UI",sans-serif}
+.mc-scr img{max-width:30%;max-height:28%;object-fit:contain}
+.mc-scr b{color:#f8fafc;font:800 14px/1.3 "Segoe UI",sans-serif;letter-spacing:.3px}.mc-scr small{color:#9ca3af;font-size:11px;line-height:1.35}
+.mc-scr i{display:block;width:62%;height:5px;border-radius:5px;background:#1e293b;margin-top:8px;overflow:hidden}
+.mc-scr i u{display:block;height:100%;width:40%;background:#2563eb;border-radius:5px;transition:width .3s}
+.mc-scr.auto i u{animation:mcRun 2.4s ease-in-out infinite}@keyframes mcRun{0%{width:5%}100%{width:95%}}
+.mc-scr.pure b,.mc-scr.pure small,.mc-scr.pure i,.mc-scr.pure img{display:none}
+.mc-hd{flex:1;min-width:0;display:flex;flex-direction:column;gap:7px}
+.mc-hd h3{margin:2px 0 0;font-size:18px}.mc-hd p{margin:0;color:var(--muted);font-size:13px;line-height:1.5}.mc-hd p b{color:var(--text)}
+.mc-ok{background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;border-radius:10px;padding:7px 10px;font-size:12.5px;font-weight:600}
+[data-theme=dark] .mc-ok{background:rgba(16,185,129,.12);border-color:rgba(16,185,129,.35);color:#6ee7b7}
+.mc-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
+.btn.mc-pow{min-width:190px;font-size:14.5px;font-weight:800;padding:10px 18px}.btn.mc-pow.blue{background:#111827;border-color:#111827;color:#fff}
+.btn.mc-pow.red{background:#dc2626;border-color:#dc2626;color:#fff;animation:mcPulse 1.6s infinite}
+@keyframes mcPulse{0%,100%{box-shadow:0 0 0 0 rgba(220,38,38,.45)}50%{box-shadow:0 0 0 6px rgba(220,38,38,0)}}
+.mc-st{font-size:12.5px;color:var(--muted)}.mc-st b.on{color:#16a34a}.mc-st b.pv{color:#d97706}
+.mc-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.mc-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:12px 14px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:7px}
+.mc-h{font-weight:800;font-size:14px;color:var(--text)}
+.mc-f{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--muted)}.mc-f small{font-size:11px}
+.mc-card input:not([type=checkbox]):not([type=range]),.mc-card select{height:34px;border-radius:9px;border:1px solid var(--border);padding:0 10px;font:inherit;
+  font-size:13px;color:var(--text);background:var(--head);min-width:0}
+.mc-f>input,.mc-f>select{font-weight:600}
+.mc-r{display:flex;align-items:center;gap:8px;font-size:13px}.mc-r.wrap{flex-wrap:wrap}.mc-r .sp{flex:1}.mc-r>input:not([type=range]){flex:1}
+.mc-r input[type=number]{width:74px;flex:none!important}.mc-r input[type=range]{flex:1;accent-color:#2563eb}.mc-r select{flex:none}
+.mc-sw{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px}
+.mc-c{display:flex;align-items:center;gap:7px;font-size:13px;cursor:pointer}.mc-c.in{display:inline-flex}
+.mc-c input{width:16px;height:16px;accent-color:#2563eb}
+.mc-m{color:var(--muted);font-size:12px}
+.mc-log{background:var(--head);color:var(--text);font:12px/1.55 Consolas,ui-monospace,monospace;border:1px solid var(--border);border-radius:10px;
+  padding:8px 10px;min-height:90px;max-height:180px;overflow:auto;white-space:pre-wrap}
+@media (max-width:1200px){.mc-grid{grid-template-columns:1fr}.mc-scr{width:280px}}
 #pwp-cur{align-items:flex-start}
+
+/* v7.7: Custom ISO - Win11 Builder chạy ngay trong Win AIO: tiến độ + nhật ký */
+.ci-prog{margin-top:8px;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:10px 12px;box-shadow:var(--shadow)}
+.ci-pt{display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:6px}.ci-pt .sp{flex:1}.ci-pt b:last-child{color:#2563eb;font-variant-numeric:tabular-nums}
+.ci-pb{height:10px;border-radius:99px;background:rgba(37,99,235,.12);overflow:hidden}
+.ci-pb i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#2563eb,#06b6d4);transition:width .6s ease}
+.ci-prog.done .ci-pb i{background:linear-gradient(90deg,#16a34a,#22c55e)}.ci-prog.fail .ci-pb i{background:#dc2626}
+.ci-log{margin-top:8px;max-height:220px;overflow:auto;font:12px/1.45 Consolas,ui-monospace,monospace;background:rgba(15,23,42,.04);border-radius:10px;padding:6px 8px}
+.ci-log div{white-space:pre-wrap;word-break:break-word}.ci-log i{font-style:normal;color:var(--muted);margin-right:8px}
+.ci-log .dim{color:var(--muted)}.ci-log .step{color:#2563eb;font-weight:800;margin-top:4px}.ci-log .ok{color:#15803d;font-weight:700}
+.ci-log .warn{color:#c2410c}.ci-log .err{color:#dc2626;font-weight:800}
+.ci-adv{border-top:1px dashed var(--border);margin-top:6px;padding-top:8px;display:flex;flex-direction:column;gap:8px}
+.ci-adv>b{font-size:13.5px}

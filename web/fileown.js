@@ -267,37 +267,52 @@ async function curShow() {
   const c = CUR.cfg, hk = c.UnlockHotkey || "+a", mods = (hk.match(/^[\^!+#]*/) || [""])[0], key = hk.slice(mods.length);
   const tpl = Object.keys(CUR.templates);
   w.innerHTML = `<div class="mc">
-    <div class="mc-top"><div class="mc-logo">🛡&nbsp; CURTAIN</div><span class="sp"></span>
-      <button class="mc-b blue" id="mcPow">BẬT MÀN ĐEN</button><button class="mc-b" id="mcBell" title="Kêu 2 tiếng bíp trên máy khách">Chuông</button>
-      <button class="mc-b" id="mcMini" title="Thu nhỏ Win AIO">Mini</button><button class="mc-b" id="mcDone" title="Tắt màn đen">Xong</button></div>
-    <div class="mc-cols">
-      <div><div class="mc-h">2. CÔ LẬP MÁY KHÁCH</div>
-        ${CUR_L.map(([k, t]) => `<label class="mc-c"><input type="checkbox" data-k="${k}"${c[k] ? " checked" : ""}> ${t}</label>`).join("")}
-        <div class="mc-m">Tự khôi phục an toàn khi thoát (kể cả Win AIO bị tắt ngang).</div></div>
-      <div><div class="mc-h">3. MÀN HÌNH ĐEN &amp; TIẾN ĐỘ</div>
-        <div class="mc-r"><span>Mẫu:</span><select id="mcTpl">${tpl.map(t => `<option${t === c.Template ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></div>
-        <div class="mc-r"><span>Tiêu đề:</span><input id="mcTitle" value="${esc(c.Title)}"></div>
-        <div class="mc-r"><span>Phụ đề:</span><input id="mcSub" value="${esc(c.Subtitle)}"></div>
-        <div class="mc-r"><span>Logo:</span><input id="mcLogo" value="${esc(c.LogoPath || "")}" placeholder="ảnh png / jpg (không bắt buộc)"><button class="mc-b sm" id="mcLogoP">Chọn...</button></div>
-        <div class="mc-r"><span>Tiến độ:</span><input id="mcProg" type="number" min="0" max="100" value="${+c.Progress || 0}" style="width:70px;flex:none"> %
-          <label class="mc-c in"><input type="checkbox" data-k="AutoProgress"${c.AutoProgress ? " checked" : ""}> Tự động</label></div>
-        <label class="mc-c"><input type="checkbox" data-k="PureBlack"${c.PureBlack ? " checked" : ""}> Đen tuyền (ẩn hết chữ/logo)</label>
-        <div class="mc-r"><button class="mc-b" id="mcApply">Áp dụng (đang bật)</button><button class="mc-b" id="mcPrev">Xem thử 3 giây</button></div></div>
+    <div class="mc-hero">
+      <div class="mc-scr" id="mcScr" title="Xem trước màn hình máy khách (cập nhật khi gõ)"><img id="mcScrL" alt="" hidden><b id="mcScrT"></b><small id="mcScrS"></small><i><u id="mcScrP"></u></i></div>
+      <div class="mc-hd"><h3>⬛ MÀN ĐEN MÁY KHÁCH - Maintenance Curtain</h3>
+        <p>Remote sang máy khách (UltraViewer, TeamViewer, AnyDesk, RustDesk...) chạy Win AIO rồi bấm Bật: khách thấy màn đen "đang bảo trì", bàn phím chuột khách bị khóa - <b>bạn vẫn thấy desktop và thao tác từ xa bình thường</b>.</p>
+        <div class="mc-ok" id="mcSafe"></div>
+        <div class="mc-m">Cần Windows 10 bản 2004 trở lên · chỉ dùng khi khách đã đồng ý cho bạn remote.</div>
+        <div class="mc-acts"><button class="btn mc-pow blue" id="mcPow">⬛ BẬT MÀN ĐEN</button><button class="btn" id="mcPrev">👁 Xem thử 3 giây</button>
+          <button class="btn" id="mcBell" title="Kêu 2 tiếng bíp trên máy khách">🔔 Chuông</button><button class="btn" id="mcMini" title="Thu nhỏ Win AIO">➖ Mini</button>
+          <button class="btn" id="mcDone" title="Tắt màn đen">✔ Xong</button></div>
+        <div class="mc-st" id="mcSt"></div></div></div>
+    <div class="mc-grid">
+      <div class="mc-card"><div class="mc-h">📝 Nội dung trên màn đen</div>
+        <label class="mc-f">Mẫu<select id="mcTpl">${tpl.map(t => `<option${t === c.Template ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></label>
+        <label class="mc-f">Tiêu đề<input id="mcTitle" value="${esc(c.Title)}"></label>
+        <label class="mc-f">Dòng phụ<input id="mcSub" value="${esc(c.Subtitle)}"></label>
+        <label class="mc-f">Logo <small>(ảnh png / jpg, không bắt buộc)</small><div class="mc-r"><input id="mcLogo" value="${esc(c.LogoPath || "")}" placeholder="Không dùng logo"><button class="btn sm" id="mcLogoP">📂 Chọn</button></div></label>
+        <div class="mc-r"><span>Tiến độ</span><input id="mcProg" type="range" min="0" max="100" value="${+c.Progress || 0}"><b id="mcProgV">${+c.Progress || 0}%</b>
+          <label class="mc-c in"><input type="checkbox" data-k="AutoProgress"${c.AutoProgress ? " checked" : ""}> Tự chạy</label></div>
+        <label class="mc-c"><input type="checkbox" data-k="PureBlack"${c.PureBlack ? " checked" : ""}> Đen tuyền (ẩn hết chữ, logo, thanh tiến độ)</label>
+        <div class="mc-r"><button class="btn" id="mcApply" title="Đổi nội dung khi màn đen đang bật">✓ Áp dụng khi đang bật</button></div></div>
+      <div class="mc-card"><div class="mc-h">🔒 Cô lập máy khách</div>
+        <div class="mc-sw">${CUR_L.map(([k, t]) => `<label class="mc-c"><input type="checkbox" data-k="${k}"${c[k] ? " checked" : ""}> ${t}</label>`).join("")}</div>
+        <div class="mc-m">Tắt màn đen hoặc tắt Win AIO là trả lại bàn phím, chuột, loa, con trỏ, taskbar ngay. Win AIO bị tắt ngang thì lần mở sau tự khôi phục.</div>
+        <div class="mc-h" style="margin-top:6px">🔑 Phím mở khóa (dùng được ở cả 2 phía)</div>
+        <div class="mc-r wrap"><label class="mc-c in"><input type="checkbox" id="mkC"${mods.includes("^") ? " checked" : ""}> Ctrl</label>
+          <label class="mc-c in"><input type="checkbox" id="mkA"${mods.includes("!") ? " checked" : ""}> Alt</label>
+          <label class="mc-c in"><input type="checkbox" id="mkS"${mods.includes("+") ? " checked" : ""}> Shift</label>
+          <span>Phím</span><select id="mkK">${(CUR_KEYS.includes(key.toUpperCase()) || CUR_KEYS.includes(key) ? CUR_KEYS : [key, ...CUR_KEYS]).map(k => `<option${k.toUpperCase() === key.toUpperCase() ? " selected" : ""}>${esc(k)}</option>`).join("")}</select>
+          <span>Bấm</span><select id="mkN">${[1, 2, 3, 4, 5, 6, 7, 8].map(n => `<option${n === +c.PressCount ? " selected" : ""}>${n}</option>`).join("")}</select><span>lần</span></div>
+        <div class="mc-m" id="mcHk"></div>
+        <div class="mc-r wrap"><span>Tự mở sau</span><input id="mcMax" type="number" min="0" max="600" value="${+c.AutoRestoreMinutes}"><span>phút</span>
+          <span style="margin-left:10px">Mất remote quá</span><input id="mcIdle" type="number" min="0" max="3600" value="${+c.TechIdleSeconds}"><span>giây</span></div>
+        <div class="mc-r"><span class="sp"></span><button class="btn red" id="mcSave">💾 Lưu cấu hình</button></div></div>
     </div>
-    <div class="mc-h">4. PHÍM MỞ KHÓA (2 phía)</div>
-    <div class="mc-r wrap"><label class="mc-c in"><input type="checkbox" id="mkC"${mods.includes("^") ? " checked" : ""}> Ctrl</label>
-      <label class="mc-c in"><input type="checkbox" id="mkA"${mods.includes("!") ? " checked" : ""}> Alt</label>
-      <label class="mc-c in"><input type="checkbox" id="mkS"${mods.includes("+") ? " checked" : ""}> Shift</label>
-      <span>Phím</span><select id="mkK">${(CUR_KEYS.includes(key.toUpperCase()) || CUR_KEYS.includes(key) ? CUR_KEYS : [key, ...CUR_KEYS]).map(k => `<option${k.toUpperCase() === key.toUpperCase() ? " selected" : ""}>${esc(k)}</option>`).join("")}</select>
-      <span>Số lần</span><select id="mkN">${[1, 2, 3, 4, 5, 6, 7, 8].map(n => `<option${n === +c.PressCount ? " selected" : ""}>${n}</option>`).join("")}</select>
-      <button class="mc-b" id="mcSave">Lưu</button></div>
-    <div class="mc-m" id="mcHk"></div>
-    <div class="mc-r wrap"><span>Tự mở sau (phút):</span><input id="mcMax" type="number" min="0" max="600" value="${+c.AutoRestoreMinutes}" style="width:80px;flex:none">
-      <span style="margin-left:18px">Mất remote &gt; (giây):</span><input id="mcIdle" type="number" min="0" max="3600" value="${+c.TechIdleSeconds}" style="width:80px;flex:none">
-      <span class="sp"></span><span class="mc-st" id="mcSt"></span></div>
-    <div class="mc-h">NHẬT KÝ HOẠT ĐỘNG</div><div class="mc-log" id="mcLog"></div>
-    <div class="mc-m">Chạy Win AIO <b>trên máy khách</b> (qua UltraViewer, TeamViewer, AnyDesk, RustDesk...) rồi bấm BẬT MÀN ĐEN. Khách thấy màn đen "đang bảo trì", phím chuột của khách bị khóa - bạn vẫn thấy desktop và thao tác từ xa. Cần Windows 10 bản 2004 trở lên · chỉ dùng khi khách đã đồng ý.</div>
+    <div class="mc-card"><div class="mc-h">📜 Nhật ký hoạt động</div><div class="mc-log" id="mcLog"></div></div>
   </div>`;
+  const prev = () => {
+    const pure = w.querySelector('[data-k="PureBlack"]').checked, lg = $("mcLogo").value.trim();
+    $("mcScrT").textContent = pure ? "" : $("mcTitle").value; $("mcScrS").textContent = pure ? "" : $("mcSub").value;
+    $("mcScr").classList.toggle("pure", pure); $("mcProgV").textContent = $("mcProg").value + "%";
+    $("mcScrP").style.width = (w.querySelector('[data-k="AutoProgress"]').checked ? 45 : +$("mcProg").value) + "%";
+    $("mcScr").classList.toggle("auto", w.querySelector('[data-k="AutoProgress"]').checked);
+    const im = $("mcScrL"); if (!pure && lg && /\.(png|jpe?g|gif|bmp)$/i.test(lg)) { im.hidden = false; api("img_data", lg).then(d => { if (d) im.src = d; else im.hidden = true; }).catch(() => { im.hidden = true; }); } else im.hidden = true;
+    $("mcSafe").textContent = `🛟 Không bao giờ kẹt khách: phím mở khóa dùng được ở cả 2 phía · tự mở sau ${+$("mcMax").value || 0} phút` +
+      (+$("mcIdle").value ? ` hoặc khi mất remote quá ${+$("mcIdle").value} giây` : "") + ".";
+  };
   const read = () => {
     const o = {Template: $("mcTpl").value, Title: $("mcTitle").value, Subtitle: $("mcSub").value, LogoPath: $("mcLogo").value.trim(),
       Progress: Math.max(0, Math.min(100, +$("mcProg").value || 0)), AutoRestoreMinutes: +$("mcMax").value || 0, TechIdleSeconds: +$("mcIdle").value || 0,
@@ -310,8 +325,10 @@ async function curShow() {
     $("mcHk").textContent = "Tổ hợp mở khóa hiện tại: " + [m.includes("^") && "Ctrl", m.includes("!") && "Alt", m.includes("+") && "Shift", $("mkK").value].filter(Boolean).join(" + ") +
       `  ×${c2.PressCount}  (mở được từ cả máy khách lẫn remote)`; };
   hkLbl(); ["mkC", "mkA", "mkS", "mkK", "mkN"].forEach(id => $(id).onchange = hkLbl);
-  $("mcTpl").onchange = () => { const t = CUR.templates[$("mcTpl").value]; if (t) { $("mcTitle").value = t[0]; $("mcSub").value = t[1]; } };
-  $("mcLogoP").onclick = async () => { const p = await api("pick_file_abs"); if (p) $("mcLogo").value = p; };
+  prev(); ["mcTitle", "mcSub", "mcProg", "mcMax", "mcIdle"].forEach(id => $(id).oninput = prev); $("mcLogo").onchange = prev;
+  w.querySelectorAll('[data-k="PureBlack"],[data-k="AutoProgress"]').forEach(x => x.addEventListener("change", prev));
+  $("mcTpl").onchange = () => { const t = CUR.templates[$("mcTpl").value]; if (t) { $("mcTitle").value = t[0]; $("mcSub").value = t[1]; prev(); } };
+  $("mcLogoP").onclick = async () => { const p = await api("pick_file_abs"); if (p) { $("mcLogo").value = p; prev(); } };
   $("mcSave").onclick = async () => { await api("cur_save", read()); toast("💾 Đã lưu cấu hình màn đen"); };
   $("mcPow").onclick = async () => {
     const st = await api("cur_status");
@@ -331,9 +348,11 @@ async function curShow() {
 }
 async function curPoll() {
   const st = await api("cur_status"); if (!st || !$("mcPow")) return;
-  const b = $("mcPow"); b.textContent = st.active ? "TẮT MÀN ĐEN" : "BẬT MÀN ĐEN"; b.classList.toggle("red", st.active); b.classList.toggle("blue", !st.active);
+  const b = $("mcPow"); b.textContent = st.active ? "⏹ TẮT MÀN ĐEN" : "⬛ BẬT MÀN ĐEN"; b.classList.toggle("red", st.active); b.classList.toggle("blue", !st.active);
+  $("mcScr").classList.toggle("live", !!st.active);
   const mm = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
   $("mcSt").innerHTML = st.active ? `<b class="on">● ĐANG BẬT</b> ${mm(st.on_sec)} · đã chặn ${st.blocked} lần · tự mở sau ${mm(st.left_sec)}${st.idle_max ? ` · remote im lặng ${st.idle_sec}/${st.idle_max}s` : ""}`
     : st.preview ? `<b class="pv">● Đang xem thử</b>` : `<b>○ Đang tắt</b>`;
-  $("mcLog").textContent = (st.log || []).join("\n"); $("mcLog").scrollTop = 1e6;
+  const lg = $("mcLog"), t = (st.log || []).join("\n") || "Chưa có hoạt động.";
+  if (lg.textContent !== t) { lg.textContent = t; lg.scrollTop = 1e6; }
 }
