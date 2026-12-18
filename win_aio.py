@@ -39,7 +39,7 @@ import fileown
 import curtain
 
 APP_TITLE = "WIN AIO"
-APP_VERSION = "v7.5"
+APP_VERSION = "v7.6"
 REPO = "laocuumon1982-cpu/WIN-AIO-SHARE"                       # nơi phát hành bản mới (nút Cập nhật)
 EXE_NAME = "Win AIO by Duy Anh.exe"
 IS_WIN = os.name == "nt"

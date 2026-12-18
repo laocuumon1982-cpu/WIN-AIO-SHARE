@@ -33,15 +33,19 @@ jobs:
                        "HideTaskbar": True, "PressCount": 3, "UnlockHotkey": "+a", "TechIdleSeconds": 0})
           print(r); time.sleep(1); assert c.active, "khong bat duoc"
           u = ctypes.windll.user32
+          time.sleep(2.5)         # qua 1 nhip kiem tra an toan (WM_TIMER) - phai van dang bat
+          assert c.active, "man den tu tat: " + " | ".join(c.status()["log"])
           for _ in range(3):      # phim gia lap = giong phim tu remote (injected)
               u.keybd_event(0x10, 0, 0, 0); u.keybd_event(0x41, 0, 0, 0); u.keybd_event(0x41, 0, 2, 0); u.keybd_event(0x10, 0, 2, 0); time.sleep(0.15)
           for _ in range(30):
               if not c.active: break
               time.sleep(0.2)
           print(c.status()["log"])
-          assert not c.active, "to hop mo khoa khong tat duoc man den"
+          L = " | ".join(c.status()["log"])
+          assert not c.active and "tổ hợp mở khóa" in L and "LỖI" not in L, "to hop mo khoa khong tat duoc man den: " + L
           c.start({"TechIdleSeconds": 2, "BlockKeyboard": False, "BlockMouse": False, "HideTaskbar": False, "HideCursor": False, "MuteSpeakers": False}); time.sleep(4.5)
-          assert not c.active, "khong tu mo khi mat remote"
+          L = " | ".join(c.status()["log"])
+          assert not c.active and "mất thao tác từ xa" in L and "LỖI" not in L, "khong tu mo khi mat remote: " + L
           print("CURTAIN OK")
           '@ | python -
       - name: Dong goi 1 file exe

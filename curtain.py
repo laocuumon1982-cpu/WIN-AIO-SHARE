@@ -448,7 +448,7 @@ class Curtain:
                 if msg.message == M_REPAINT:
                     u32.InvalidateRect(hwnd, None, True)
                     continue
-                if msg.message == WM_TIMER and not msg.hwnd:
+                if msg.message == WM_TIMER and not msg.hWnd:
                     if not active:
                         break
                     if self._safety(hwnd):
