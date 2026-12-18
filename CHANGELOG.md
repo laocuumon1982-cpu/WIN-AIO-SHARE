@@ -1,3 +1,8 @@
+# Win AIO by Duy Anh v7.4
+
+- **Maintenance Curtain** (Nguồn & Ổ USB › ⬛ Màn đen máy khách) **nhúng sẵn trong tool**: bấm là mở ngay, không cần tải từ GitHub (mỗi lần phát hành Win AIO tự lấy bản Maintenance Curtain mới nhất để nhúng).
+- **Win11 Builder v1.17** vẫn nhúng sẵn (Custom ISO và nút Win11 Builder dùng bản trong tool, không tải).
+
 # Win AIO by Duy Anh v7.3
 
 - Nhóm **Hỗ trợ từ xa**: bỏ nút "Bật màn hình đen máy khách" (đã có tab riêng **Nguồn & Ổ USB › ⬛ Màn đen máy khách**), thay bằng **Google Chrome Remote Desktop** (cài bản mới nhất qua winget, cài xong vào remotedesktop.google.com/access để đặt tên máy + mã PIN).

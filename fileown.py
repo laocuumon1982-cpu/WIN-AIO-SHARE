@@ -621,7 +621,16 @@ def curtain_run(j, cfg=None, open_folder=False):
     if fake():
         time.sleep(0.6)
         return {"text": "Đã mở Maintenance Curtain (chạy thử)."}
-    if not exe.exists() or time.time() - exe.stat().st_mtime > 3 * 86400:
+    emb = Path(H["res"]) / "embed" / "MaintenanceCurtain.exe"     # v7.4: nhúng sẵn trong tool, không cần tải
+    if emb.exists():
+        d.mkdir(parents=True, exist_ok=True)
+        if not exe.exists() or exe.stat().st_size != emb.stat().st_size:
+            try:
+                shutil.copy2(emb, exe)
+            except OSError:                         # bản cũ đang chạy -> dùng tạm bản đó
+                if not exe.exists():
+                    raise
+    elif not exe.exists() or time.time() - exe.stat().st_mtime > 3 * 86400:
         j["pct"], j["text"] = -1, "Tải Maintenance Curtain bản mới nhất..."
         try:
             url, _tag = H["gh"](CURTAIN_SRC)

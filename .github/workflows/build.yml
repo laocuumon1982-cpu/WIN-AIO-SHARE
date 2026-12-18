@@ -19,6 +19,12 @@ jobs:
           python-version: "3.12"
       - name: Cai thu vien
         run: python -m pip install pywebview requests pyinstaller
+      - name: Lay ban moi nhat MaintenanceCurtain.exe de nhung vao tool (loi thi giu ban trong repo)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "https://github.com/laocuumon1982-cpu/MaintenanceCurtain/releases/download/latest/MaintenanceCurtain.exe" -OutFile "$env:RUNNER_TEMP\mc.exe" -UseBasicParsing
+          if ((Get-Item "$env:RUNNER_TEMP\mc.exe").Length -gt 300000) { Copy-Item "$env:RUNNER_TEMP\mc.exe" embed\MaintenanceCurtain.exe -Force; "MaintenanceCurtain.exe: ban moi nhat" }
       - name: Dong goi 1 file exe
         run: python -m PyInstaller --noconfirm --clean --onefile --noconsole --uac-admin --name "Win AIO by Duy Anh" --icon icon.ico --add-data "icon.ico;." --add-data "web;web" --add-data "embed;embed" --add-data "seed;seed" --runtime-hook rth_seed.py --add-data "notes;notes" --collect-all webview --collect-all pythonnet --collect-all clr_loader win_aio.py
       - name: Chay thu exe (mo cua so, doc giao dien, ghi selftest.txt)
