@@ -41,7 +41,7 @@ import w11b
 import curtain
 
 APP_TITLE = "WIN AIO"
-APP_VERSION = "v7.8"
+APP_VERSION = "v7.9"
 REPO = "laocuumon1982-cpu/WIN-AIO-SHARE"                       # nơi phát hành bản mới (nút Cập nhật)
 EXE_NAME = "Win AIO by Duy Anh.exe"
 IS_WIN = os.name == "nt"
@@ -163,6 +163,10 @@ CITPDF_SRC = r"github:Cuongyd196/cit-pdf|Windows-x64-Portable\.exe$"
 CAPCUT_SRC = "winget:ByteDance.CapCut"
 QUETGIA = ("📱", "HP360 - Tool so sánh giá", r"github:laocuumon1982-cpu/Quet-Gia-iPhone|^QuetGiaIPhone_v[\d.]+\.zip$", "",
            "Quét Giá iPhone của Duy Anh - so giá iPhone với các shop khác (bản portable, luôn lấy bản mới nhất)")
+LOCALSEND = ("📡", "LocalSend", r"github:localsend/localsend|^LocalSend-[\d.]+-windows-x86-64\.zip$", "",
+             "Gửi file, ảnh, video giữa máy tính và điện thoại trong cùng mạng Wi-Fi / LAN, không cần Internet, không cần cáp (bản portable)")
+ARTCRAFT_L = ("🚀", "Artcraft Launcher", r"github:storytold/craft-launcher|windows-x64-portable\.zip$", "",
+            "Cài, cập nhật và mở mọi app ArtCraft (WordCraft, GridCraft, DeckCraft, PdfCraft, PhotoCraft...) ở một chỗ - getartcraft.com (bản portable)")
 CRD = ("🖥️", "Google Chrome Remote Desktop", "winget:Google.ChromeRemoteDesktopHost", "",
        "Điều khiển máy từ xa bằng tài khoản Google, miễn phí. Cài xong vào remotedesktop.google.com/access để đặt tên máy + mã PIN")
 MCHAT = ("💬", "MChat", "winget:9NZ5W8JK40H1", "", "Zalo, Messenger, WhatsApp, Telegram\ntrong một app")
@@ -1514,6 +1518,30 @@ class Store:
             done.add("t66a")
             self.cfg["migrated"] = sorted(done)
             self.save_config(persist=False)
+        if "t79a" not in done:
+            # v7.9: TIỆN ÍCH thêm LocalSend ngay dưới Everything; ARTCRAFT OFFICE thêm Artcraft Launcher lên đầu
+            with self.lock:
+                db = self.db
+
+                def put(app, group, after_src=None, first=False):
+                    if db.execute("SELECT 1 FROM apps WHERE src=?", (app[2],)).fetchone():
+                        return
+                    g = db.execute("SELECT id FROM groups WHERE UPPER(TRIM(name))=? ORDER BY id LIMIT 1", (group,)).fetchone()
+                    if not g:
+                        return
+                    if first:
+                        pos = 0
+                    else:
+                        r = db.execute("SELECT ord FROM apps WHERE group_id=? AND (src=? OR name=?) LIMIT 1", (g[0], after_src, "Everything")).fetchone()
+                        pos = r[0] + 1 if r else db.execute("SELECT COALESCE(MAX(ord),-1)+1 FROM apps WHERE group_id=?", (g[0],)).fetchone()[0]
+                    db.execute("UPDATE apps SET ord=ord+1 WHERE group_id=? AND ord>=?", (g[0], pos))
+                    db.execute("INSERT INTO apps(group_id, icon, name, src, args, note, ord) VALUES(?,?,?,?,?,?,?)", (g[0],) + app + (pos,))
+                put(LOCALSEND, "TIỆN ÍCH", "winget:voidtools.Everything")
+                put(ARTCRAFT_L, "ARTCRAFT OFFICE", first=True)
+                self.commit(persist=False)
+            done.add("t79a")
+            self.cfg["migrated"] = sorted(done)
+            self.save_config(persist=False)
         if "t73a" not in done:
             # v7.3: HỖ TRỢ TỪ XA: bỏ nút "Bật màn hình đen máy khách" (đã có tab riêng trong Nguồn & Ổ USB), thay bằng Google Chrome Remote Desktop
             with self.lock:
@@ -2061,7 +2089,7 @@ $net=@(Get-NetAdapter -Physical | Where-Object Status -eq 'Up' | ForEach-Object 
                 self.winget["state"] = "ok"
                 return
             self.winget["state"] = "updating"
-            self.log(f"⟳ winget trên máy {'là bản cũ ' + cur if cur else 'chưa có'} → đang tự cài bản mới {latest} (chạy ngầm)...", "warn")
+            self.log(f"⟳ winget trên máy {'là bản cũ ' + cur if cur else 'chưa có'} → đang tự cài bản mới {latest} (chạy ngầm)...", "dim")
             ok, why = self._winget_install_latest()
             new = self._winget_version()
             if FAKE:
@@ -5267,6 +5295,7 @@ class App:
                           ("wg_idm", lambda: E.winget_check("Tonec.InternetDownloadManager", force=True)),
                           ("wg_acrobat", lambda: E.winget_check("Adobe.Acrobat.Reader.64-bit", force=True)),
                           ("gh_wordcraft", lambda: resolve_github(ARTCRAFT[1][0][2])),
+                          ("gh_localsend", lambda: resolve_github(LOCALSEND[2])), ("gh_artcraft_launcher", lambda: resolve_github(ARTCRAFT_L[2])),
                           ("gh_ytdl", lambda: resolve_github(GH_YTDL)),
                           ("gh_ventoy", lambda: resolve_github(r"github:ventoy/Ventoy|windows\.zip$")),
                           ("gh_caiwindao", lambda: resolve_github(CAIWINDAO[2])), ("gh_vanphong", lambda: resolve_github(VANPHONG[2])), ("gh_rufus", lambda: resolve_github(extra.RUFUS)), ("gh_avl", lambda: _try(lambda: resolve_github(extra.avl_src("x64")))), ("anhdv", lambda: _try(lambda: extra.anhdv_latest())), ("gh_macusb", lambda: _try(lambda: resolve_github(extra.MACUSB))), ("gh_transub", lambda: _try(lambda: resolve_github(TRANSUB[2]))),

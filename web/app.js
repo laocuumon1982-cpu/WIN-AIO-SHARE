@@ -836,7 +836,7 @@ function renderInfo() {
           <span class="chip"><i>👤</i>${esc(pc.user)}</span>
           <span class="chip cp" data-copy="${esc(pc.tag || "")}" title="Bấm để copy"><i>🏷️</i>Service Tag <b>${esc(pc.tag || "không có")}</b>${pc.tag ? " ⧉" : ""}</span>
           ${ip ? `<span class="chip cp" data-copy="${esc(ip)}" title="Bấm để copy"><i>🌐</i>IP <b>${esc(ip)}</b> ⧉</span>` : ""}
-          ${pc.hwid ? `<span class="chip cp hwid" data-copy="${esc(pc.hwid.id)}" title="Mã máy do Win AIO tính từ phần cứng (${esc(pc.hwid.parts.join(", "))}).&#10;Cùng máy luôn ra mã này, cài lại Windows không đổi; thay mainboard thì đổi.&#10;Dùng để khóa bản quyền theo máy.${pc.hwid.weak ? "&#10;⚠ Mainboard không có serial riêng: cài lại Windows mã có thể đổi." : ""}&#10;Bấm để copy"><i>🔑</i>Mã máy <b>${esc(pc.hwid.id)}</b>${pc.hwid.weak ? " ⚠" : ""} ⧉</span>` : ""}
+          ${pc.hwid ? `<span class="chip cp hwid" data-copy="${esc(pc.hwid.id)}" title="Hardware ID (HWID) do Win AIO tính từ phần cứng (${esc(pc.hwid.parts.join(", "))}).&#10;Cùng máy luôn ra mã này, cài lại Windows không đổi; thay mainboard thì đổi.&#10;Dùng để khóa bản quyền theo máy.${pc.hwid.weak ? "&#10;⚠ Mainboard không có serial riêng: cài lại Windows mã có thể đổi." : ""}&#10;Bấm để copy"><i>🔑</i>Hardware ID (HWID) <b>${esc(pc.hwid.id)}</b>${pc.hwid.weak ? " ⚠" : ""} ⧉</span>` : ""}
         </div></div></div>
     <div class="hr">${ring("rCpu", "CPU", "#e0262a")}${ring("rRam", "RAM", "#2f7fa3")}${ring("rGpu", "GPU", "#7c3aed")}
       <div class="upt"><small>ĐÃ CHẠY</small><b id="upt">—</b><small id="ramtx"></small></div>
@@ -882,7 +882,7 @@ function renderInfo() {
 $("hero").addEventListener("click", e => { const c = e.target.closest(".cp"); if (c && c.dataset.copy) { copyLocal(c.dataset.copy); toast("Đã copy: " + c.dataset.copy); } });
 function sysText(si) {
   const pc = si.pc || {}, os = si.os || {}, cpu = si.cpu || {}, ram = si.ram || {}, bd = si.board || {};
-  return [`Tên máy: ${pc.name}`, `Model: ${pc.maker} ${pc.model} (${pc.type})`, `Service Tag: ${pc.tag || "-"}`, `Mã máy (Hardware ID): ${(pc.hwid || {}).id || "-"}`, `Windows: ${os.name} ${os.ver} build ${os.build} ${os.arch}`,
+  return [`Tên máy: ${pc.name}`, `Model: ${pc.maker} ${pc.model} (${pc.type})`, `Service Tag: ${pc.tag || "-"}`, `Hardware ID (HWID): ${(pc.hwid || {}).id || "-"}`, `Windows: ${os.name} ${os.ver} build ${os.build} ${os.arch}`,
     `Bản quyền: ${os.license} · BitLocker C: ${os.bitlocker}`, `CPU: ${cpu.name} · ${cpu.cores} nhân ${cpu.threads} luồng`,
     `RAM: ${ram.total} GB ${ram.type || ""} ${ram.speed || ""} MT/s · ${(ram.sticks || []).map(x => x.size + " GB").join(" + ")} · ${ram.slots || "?"} khe`,
     ...(si.gpu || []).map(g => `GPU: ${g.name} · ${g.vram} GB${g.res ? " · " + g.res : ""}`),
@@ -1176,13 +1176,8 @@ function tiles() {
   const c = ST.checks || {}, run = ST.running, q = (ST.queue || []).length + (ST.cur ? 1 : 0);
   const w = ST.winget || {};
   const T = [   // [tên, đèn, chữ ngắn hiện trên đèn, giải thích đầy đủ khi rê chuột]
-    ["Quyền Admin", c.admin ? "ok" : "err", c.admin ? "Có quyền" : "Thiếu quyền", c.admin ? "Đang chạy bằng quyền Administrator" : "Không có quyền Admin - một số chức năng sẽ lỗi"],
+    // v7.9: bỏ ô Quyền Admin + winget - tool luôn chạy quyền Admin, winget tự cập nhật ngầm khi mở tool
     ["Internet", c.net == null ? "run" : c.net ? "ok" : "err", c.net == null ? "Đang kiểm tra" : c.net ? "Đã kết nối" : "Mất mạng", c.net === false ? "Không vào được mạng" : ""],
-    w.state === "updating" ? ["winget", "run", "Đang cập nhật", `Đang cài bản mới ${w.latest || ""}`]
-      : w.state === "err" ? ["winget", "err", "Cập nhật lỗi", `Bản cũ ${w.cur || ""} - cập nhật lỗi`]
-      : c.winget == null || w.state === "check" ? ["winget", "run", "Đang kiểm tra", ""]
-      : !c.winget ? ["winget", "off", "Không có", "Không có winget - nút WINGET sẽ lỗi"]
-      : ["winget", "ok", w.cur || "Có sẵn", w.state === "ok" ? "Đã là bản mới nhất" : ""],
     ["Hẹn tắt máy", ST.shutdown_at ? "run" : "off", ST.shutdown_at ? "Tắt " + new Date(ST.shutdown_at * 1000).toLocaleTimeString("vi-VN", {hour: "2-digit", minute: "2-digit"}) : "Chưa hẹn", ""],
     ["Chế độ Admin", ADMIN ? "run" : "off", ADMIN ? "Đang mở" : "Đã khóa", ADMIN ? "Đang mở - có thể sửa nút" : ""]];
   const html = T.map(([n, s, d, l]) => `<div class="raised tile" title="${esc(n + ": " + (l || d))}">${led(s)}<div class="tx"><b>${n}</b><small class="s-${s}">${esc(d)}</small></div></div>`).join("");

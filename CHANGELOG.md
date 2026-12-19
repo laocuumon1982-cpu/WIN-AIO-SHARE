@@ -1,3 +1,10 @@
+# Win AIO by Duy Anh v7.9
+
+- TIỆN ÍCH: thêm **LocalSend** ngay dưới Everything (gửi file giữa máy tính và điện thoại cùng Wi-Fi, bản zip portable mới nhất từ GitHub).
+- ARTCRAFT OFFICE: thêm **Artcraft Launcher** lên đầu nhóm (cài, cập nhật, mở mọi app ArtCraft; bản portable mới nhất).
+- "Mã máy" đổi tên thành **Hardware ID (HWID)**.
+- Bỏ ô **Quyền Admin** và **winget** ở góc dưới thanh bên: tool luôn chạy quyền Admin, winget tự cài / cập nhật bản mới nhất ngầm khi mở tool.
+
 # Win AIO by Duy Anh v7.8
 
 - **🔑 Mã máy (Hardware ID)** dạng `XXXX-XXXX-XXXX-XXXX` hiện ở Thông tin & khởi động (bấm để copy, có trong "Copy tất cả"). Win AIO tính từ phần cứng: UUID mainboard, serial máy, serial mainboard, mã CPU (đọc thẳng bảng SMBIOS), rồi băm lại. Cùng máy luôn ra mã này, cài lại Windows không đổi, thay mainboard thì đổi; thay ổ cứng, RAM, card mạng không ảnh hưởng. Để sẵn cho việc khóa bản quyền theo máy sau này.
