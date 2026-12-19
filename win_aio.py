@@ -41,7 +41,7 @@ import w11b
 import curtain
 
 APP_TITLE = "WIN AIO"
-APP_VERSION = "v7.11"
+APP_VERSION = "v7.12"
 REPO = "laocuumon1982-cpu/WIN-AIO-SHARE"                       # nơi phát hành bản mới (nút Cập nhật)
 EXE_NAME = "Win AIO by Duy Anh.exe"
 IS_WIN = os.name == "nt"
@@ -150,7 +150,9 @@ DICHSUB = ("📚", "Dịch Book & Sub (Test)", r"github:laocuumon1982-cpu/DichSu
 MKVTOOLNIX = ("🎞️", "MKVToolNix", "https://drive.google.com/file/d/1PwAgCADiorTUsCvrY2hXYKGVO1VcyZW5/view", "", "Ghép / tách phụ đề, âm thanh trong file MKV (Google Drive của Duy Anh)")
 HARDSUB = ("🔤", "HardSub OCR Local Translator", "https://drive.google.com/file/d/1e_NV4MqoELC_EOvnoA6uKXQEJQPrQSVV/view", "",
            "Đọc phụ đề cứng trong video (OCR) rồi dịch bằng AI chạy trên máy (Google Drive của Duy Anh) - cần GPU")
-TESTPC = ("🧪", "Tool test Laptop/PC", "https://drive.google.com/file/d/1kh5Zrgz54Nk6Rl4EeauJURbI8qLPiv_e/view", "", "Tool kiểm tra laptop / PC (Google Drive của Duy Anh)")
+TESTPC_OLD = "https://drive.google.com/file/d/1kh5Zrgz54Nk6Rl4EeauJURbI8qLPiv_e/view"
+TESTPC = ("🧪", "Tool test Laptop/PC", "https://drive.google.com/file/d/1z_rXNXwGz4ZtBF08-zrqtLd1AMesrSjZ/view", "pass=hp360",
+          "Tool kiểm tra laptop / PC (Google Drive của Duy Anh)")
 EASYDRV = ("🧩", "EasyDrv7", "https://drive.google.com/file/d/1-0t9wxHVqT9WMdP6T4nHrmvE6KRziy89/view", "pass=PITVNcommunity",
            "Bộ driver offline EasyDrv7 v7.22 (Win 10/11 64-bit, Google Drive) - tự tải, giải nén (mật khẩu PITVNcommunity) rồi mở")
 CURTAIN = ("⬛", "Bật màn hình đen máy khách", r"github:laocuumon1982-cpu/MaintenanceCurtain|^MaintenanceCurtain\.exe$", "nowait",
@@ -1516,6 +1518,14 @@ class Store:
                 self.db.execute("UPDATE apps SET name=? WHERE src=? OR name=?", (QUETGIA[1], QUETGIA[2], "Hoàng Phát 360 - Tool so sánh giá"))
                 self.commit(persist=False)
             done.add("t66a")
+            self.cfg["migrated"] = sorted(done)
+            self.save_config(persist=False)
+        if "t711b" not in done:
+            # v7.12: Tool Test Laptop (TIỆN ÍCH) + Tool Test for Win (tab Test máy WIN) dùng link Drive mới, pass giải nén hp360
+            with self.lock:
+                self.db.execute("UPDATE apps SET src=?, args=? WHERE src=? OR src LIKE ?", (TESTPC[2], TESTPC[3], TESTPC_OLD, "%1kh5Zrgz54Nk6Rl4EeauJURbI8qLPiv_e%"))
+                self.commit(persist=False)
+            done.add("t711b")
             self.cfg["migrated"] = sorted(done)
             self.save_config(persist=False)
         if "t79a" not in done:
@@ -4910,7 +4920,7 @@ class Api:
                     st.db.execute("SELECT id FROM groups ORDER BY id LIMIT 1").fetchone()
                 n = st.db.execute("SELECT COALESCE(MAX(ord),-1)+1 FROM apps WHERE group_id=?", (g[0],)).fetchone()[0]
                 aid = st.db.execute("INSERT INTO apps(group_id, icon, name, src, args, note, ord) VALUES(?,?,?,?,?,?,?)",
-                                    (g[0], "🧪", "Tool Test for Win", TESTPC[2], "", "Tool kiểm tra laptop / PC (Google Drive của Duy Anh)", n)).lastrowid
+                                    (g[0], "🧪", "Tool Test for Win", TESTPC[2], TESTPC[3], "Tool kiểm tra laptop / PC (Google Drive của Duy Anh)", n)).lastrowid
                 st.commit(persist=st.on_disk)
                 return {"id": aid, "name": "Tool Test for Win"}
         return {"id": r[0], "name": r[1]}

@@ -1,4 +1,3 @@
-# Win AIO by Duy Anh v7.11
+# Win AIO by Duy Anh v7.12
 
-- Nhúng **config.json + winaio.db mới** của Duy Anh (chép đè dữ liệu mọi máy ở lần mở đầu tiên như các bản trước).
-- Tab **Test máy WIN**: thêm nút **🧪 Tool Test for Win** ở góc phải hàng tab - bấm là tự tải từ Google Drive của Duy Anh, giải nén rồi mở (tiến độ ở thanh dưới cùng).
+- Nút **Tool Test Laptop** (nhóm Tiện ích) và **🧪 Tool Test for Win** (tab Test máy WIN) dùng chung link Google Drive mới, tự giải nén bằng mật khẩu `hp360`. Máy đã có nút cũ tự đổi sang link mới khi mở tool.

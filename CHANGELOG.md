@@ -1,3 +1,7 @@
+# Win AIO by Duy Anh v7.12
+
+- Nút **Tool Test Laptop** (nhóm Tiện ích) và **🧪 Tool Test for Win** (tab Test máy WIN) dùng chung link Google Drive mới, tự giải nén bằng mật khẩu `hp360`. Máy đã có nút cũ tự đổi sang link mới khi mở tool.
+
 # Win AIO by Duy Anh v7.11
 
 - Nhúng **config.json + winaio.db mới** của Duy Anh (chép đè dữ liệu mọi máy ở lần mở đầu tiên như các bản trước).
