@@ -41,7 +41,7 @@ import w11b
 import curtain
 
 APP_TITLE = "WIN AIO"
-APP_VERSION = "v7.9"
+APP_VERSION = "v7.10"
 REPO = "laocuumon1982-cpu/WIN-AIO-SHARE"                       # nơi phát hành bản mới (nút Cập nhật)
 EXE_NAME = "Win AIO by Duy Anh.exe"
 IS_WIN = os.name == "nt"
@@ -5249,7 +5249,10 @@ class App:
                 if paths:
                     self.win.evaluate_js(f"window.__dropPaths && window.__dropPaths({json.dumps(paths)})")
 
-            self.win.dom.document.events.dragover += DOMEventHandler(lambda e: None, True, True)
+            try:                            # v7.10: dragover bắn liên tục - gom lại (debounce) cho nhẹ, không làm khựng khi kéo thả
+                self.win.dom.document.events.dragover += DOMEventHandler(lambda e: None, True, True, debounce=500)
+            except TypeError:               # pywebview cũ chưa có debounce
+                self.win.dom.document.events.dragover += DOMEventHandler(lambda e: None, True, True)
             self.win.dom.document.events.drop += DOMEventHandler(on_drop, True, True)
             self._drop_ok = True
         except Exception as e:              # noqa: BLE001 - pywebview cũ: không kéo thả được, vẫn dùng nút Thêm file

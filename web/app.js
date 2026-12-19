@@ -479,8 +479,9 @@ function clearDrop() { document.querySelectorAll(".drop-b,.drop-a,.drop-in").for
     else return;
     e.dataTransfer.effectAllowed = "move";
     try { e.dataTransfer.setData("text/plain", DRAG.t + ":" + DRAG.id); } catch (x) { /* bỏ qua */ }
-    setTimeout(() => DRAG && DRAG.el.classList.add("dragging"), 0);
-    document.body.classList.add("dnd-" + DRAG.t);
+    // v7.10: thêm class sau khi trình duyệt đã bắt đầu kéo. Đổi pointer-events của chính phần đang kéo ngay trong dragstart
+    // làm Chromium / WebView2 treo cả cửa sổ khi kéo nhóm (body.dnd-group .gcard * {pointer-events:none})
+    setTimeout(() => { if (!DRAG) return; DRAG.el.classList.add("dragging"); document.body.classList.add("dnd-" + DRAG.t); }, 0);
   });
   box.addEventListener("dragend", () => {
     if (DRAG) DRAG.el.classList.remove("dragging");
@@ -520,7 +521,7 @@ function clearDrop() { document.querySelectorAll(".drop-b,.drop-a,.drop-in").for
   box.addEventListener("drop", async e => {
     const s = spot(e), d = DRAG; clearDrop();
     if (!s || !d) return;
-    e.preventDefault();
+    e.preventDefault(); e.stopPropagation();          // kéo trong tool: không gửi sự kiện sang phần nhận file kéo từ Explorer
     try {
       if (d.t === "app") await api("drop_app", d.id, s.gid, s.before);
       else if (s.tab) { const m = tabModel(), ti = m.findIndex(t => t.groups.includes(s.target)); tabPlace(m, d.id, ti, s.target, s.after); await saveTabs(m); }
@@ -544,7 +545,7 @@ function clearDrop() { document.querySelectorAll(".drop-b,.drop-a,.drop-in").for
   bar.addEventListener("drop", async e => {
     const t = e.target.closest(".atab[data-i]"), d = DRAG; clearTimeout(hT); hov = null; clearDrop();
     if (!t || !d || d.t !== "group") return;
-    e.preventDefault(); DRAG = null; document.body.classList.remove("dnd-app", "dnd-group");
+    e.preventDefault(); e.stopPropagation(); DRAG = null; document.body.classList.remove("dnd-app", "dnd-group");
     const m = tabModel(), ti = +t.dataset.i; tabPlace(m, d.id, ti, null, false);
     await saveTabs(m, `Đã chuyển nhóm sang tab "${m[ti].name}"`);
   });
