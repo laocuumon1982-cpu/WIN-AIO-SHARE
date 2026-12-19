@@ -41,7 +41,7 @@ import w11b
 import curtain
 
 APP_TITLE = "WIN AIO"
-APP_VERSION = "v7.10"
+APP_VERSION = "v7.11"
 REPO = "laocuumon1982-cpu/WIN-AIO-SHARE"                       # nơi phát hành bản mới (nút Cập nhật)
 EXE_NAME = "Win AIO by Duy Anh.exe"
 IS_WIN = os.name == "nt"
@@ -4900,6 +4900,21 @@ class Api:
         return self._e.power.force_remove(n)
 
     # ---- chạy
+    def test_tool_id(self):
+        """v7.11: nút Tool Test for Win (tab Test máy WIN): dùng nút có sẵn cùng link Google Drive; chưa có thì thêm vào TIỆN ÍCH."""
+        st = self._s
+        with st.lock:
+            r = st.db.execute("SELECT id, name FROM apps WHERE src=? ORDER BY id LIMIT 1", (TESTPC[2],)).fetchone()
+            if not r:
+                g = st.db.execute("SELECT id FROM groups WHERE UPPER(TRIM(name))=? ORDER BY id LIMIT 1", ("TIỆN ÍCH",)).fetchone() or \
+                    st.db.execute("SELECT id FROM groups ORDER BY id LIMIT 1").fetchone()
+                n = st.db.execute("SELECT COALESCE(MAX(ord),-1)+1 FROM apps WHERE group_id=?", (g[0],)).fetchone()[0]
+                aid = st.db.execute("INSERT INTO apps(group_id, icon, name, src, args, note, ord) VALUES(?,?,?,?,?,?,?)",
+                                    (g[0], "🧪", "Tool Test for Win", TESTPC[2], "", "Tool kiểm tra laptop / PC (Google Drive của Duy Anh)", n)).lastrowid
+                st.commit(persist=st.on_disk)
+                return {"id": aid, "name": "Tool Test for Win"}
+        return {"id": r[0], "name": r[1]}
+
     def install(self, ids):
         n = self._e.enqueue(ids)
         return n

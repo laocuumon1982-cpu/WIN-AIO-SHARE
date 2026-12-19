@@ -1807,3 +1807,8 @@ body.admin .abtn .cols{display:none}
 
 /* v7.8: Mã máy (Hardware ID) */
 .chip.hwid b{font-family:Consolas,ui-monospace,monospace;letter-spacing:.4px;color:#2563eb}
+
+/* v7.11: nút Tool Test for Win ở góc phải hàng tab Test máy */
+.ttabs{display:flex;align-items:center}.ttabs .tt-sp{flex:1}
+.ttabs .tt-tool{padding:8px 18px;font-size:14px;font-weight:800}
+#pg-test .ttabs{width:auto}

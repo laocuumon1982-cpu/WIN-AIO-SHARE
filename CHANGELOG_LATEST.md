@@ -1,4 +1,4 @@
-# Win AIO by Duy Anh v7.10
+# Win AIO by Duy Anh v7.11
 
-- Sửa lỗi **kéo nguyên nhóm sang tab khác bị treo** (Admin › Cài phần mềm WIN): tool tắt chuột trên nhóm ngay lúc bắt đầu kéo làm khung trình duyệt của tool treo; giờ đổi sau khi đã bắt đầu kéo. Kéo nhóm thả lên tab, kéo đổi chỗ nhóm, kéo nút đều chạy mượt.
-- Kéo thả nhẹ hơn: phần nhận file kéo từ Explorer không còn xử lý mỗi lần rê chuột, và không nhận các lần kéo thả bên trong tool.
+- Nhúng **config.json + winaio.db mới** của Duy Anh (chép đè dữ liệu mọi máy ở lần mở đầu tiên như các bản trước).
+- Tab **Test máy WIN**: thêm nút **🧪 Tool Test for Win** ở góc phải hàng tab - bấm là tự tải từ Google Drive của Duy Anh, giải nén rồi mở (tiến độ ở thanh dưới cùng).

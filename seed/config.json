@@ -6,8 +6,8 @@
   "admin_salt": "winaio57",
   "admin_hash": "0a431617ee200f53e19161aec01333b0ca3f94537ec9379b9c1836548e887ce3",
   "window": {
-    "width": 1936,
-    "height": 1048
+    "width": 1721,
+    "height": 1033
   },
   "migrated": [
     "active512",
@@ -33,6 +33,10 @@
     "t62a",
     "t62b",
     "t63a",
+    "t65a",
+    "t66a",
+    "t73a",
+    "t79a",
     "v219",
     "v223",
     "v28",
@@ -57,11 +61,10 @@
       "color": "#e11d48",
       "groups": [
         17,
+        1,
         18,
         14,
-        1,
-        2,
-        3
+        2
       ]
     },
     {
@@ -95,10 +98,11 @@
         20,
         7,
         15,
+        10,
         12,
         9,
-        10,
-        11
+        11,
+        3
       ]
     },
     {
@@ -113,6 +117,81 @@
     }
   ],
   "ui_scale": {
-    "DUYANH": 90
+    "DUYANH": 90,
+    "AKUA": 95
+  },
+  "custom_iso": {
+    "iso": "",
+    "edition": "",
+    "tz": "SE Asia Standard Time",
+    "optimize": true,
+    "cleanup": true,
+    "tweaks": [
+      "nobitlocker",
+      "noads",
+      "showext",
+      "nofaststart",
+      "oldmenu",
+      "numlock",
+      "noedgefirst"
+    ],
+    "ctx": [
+      "takeown",
+      "cmdhere",
+      "pshere",
+      "copyto",
+      "moveto",
+      "restartexp"
+    ],
+    "appx": [
+      "officehub",
+      "clipchamp",
+      "moviestv",
+      "xbox",
+      "solitaire",
+      "bingsearch",
+      "news",
+      "gethelp",
+      "tips",
+      "feedback",
+      "powerautomate",
+      "family",
+      "devhome",
+      "maps",
+      "people"
+    ],
+    "apps": [],
+    "pcname": "",
+    "user": "Admin",
+    "pass": "",
+    "tpm": true,
+    "msa": true,
+    "out_dir": "",
+    "drivers": true,
+    "wifi_auto": true,
+    "lang": "English",
+    "open_done": true,
+    "offline": false
+  },
+  "curtain": {
+    "Template": "1. Bảo trì tiêu chuẩn",
+    "Title": "ĐANG BẢO TRÌ HỆ THỐNG - VUI LÒNG KHÔNG TẮT MÁY",
+    "Subtitle": "Kỹ thuật viên đang xử lý từ xa, vui lòng không chạm vào máy.",
+    "LogoPath": "",
+    "Progress": 0,
+    "UnlockHotkey": "+a",
+    "PressCount": 5,
+    "BlockKeyboard": true,
+    "BlockMouse": true,
+    "MuteSpeakers": true,
+    "HideCursor": true,
+    "PreventSleep": true,
+    "ExcludeFromCapture": true,
+    "HideTaskbar": true,
+    "DdcBrightness": false,
+    "PureBlack": false,
+    "AutoProgress": false,
+    "AutoRestoreMinutes": 120,
+    "TechIdleSeconds": 180
   }
 }

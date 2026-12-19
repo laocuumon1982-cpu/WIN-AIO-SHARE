@@ -1342,6 +1342,19 @@ async function embedInstall(a) {
 
 /* bản TEST v6.1: Test máy WIN + MAC chung 1 mục thanh bên, chuyển bằng 2 tab nhỏ */
 document.querySelectorAll(".ttabs").forEach(t => t.onclick = e => { const d = e.target.closest("[data-tp]"); if (d) showPage(d.dataset.tp); });
+/* v7.11: nút Tool Test for Win (góc phải tab Test máy WIN) - tải Google Drive, giải nén, mở qua hàng đợi cài như các nút phần mềm */
+$("bTestTool").onclick = async () => {
+  const b = $("bTestTool");
+  try {
+    const r = await api("test_tool_id"); if (!r || !r.id) return toast("Không tìm thấy nút Tool Test for Win", "err");
+    await api("install", [r.id]); toast("Đang tải và mở Tool Test for Win - xem tiến độ ở thanh dưới cùng");
+    b.disabled = true; b.textContent = "⏳ Đang tải...";
+    const t = setInterval(() => { const st = (ST.results || {})[r.id];
+      if (st && st !== "wait" && !(ST.cur && ST.cur.id === r.id)) { clearInterval(t); b.disabled = false; b.textContent = "🧪 Tool Test for Win"; }
+    }, 1000);
+    setTimeout(() => { clearInterval(t); b.disabled = false; b.textContent = "🧪 Tool Test for Win"; }, 600000);
+  } catch (e) { toast(String(e), "err"); }
+};
 /* bản TEST v6.1: nút ✕ thu gọn khung nhật ký (nhớ lựa chọn), nút "📜 Nhật ký" để mở lại */
 (function crtClose() {
   let shut = false;
