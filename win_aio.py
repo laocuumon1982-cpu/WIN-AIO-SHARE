@@ -43,7 +43,7 @@ import w11b
 import curtain
 
 APP_TITLE = "WIN AIO"
-APP_VERSION = "v7.16"
+APP_VERSION = "v7.17"
 REPO = "laocuumon1982-cpu/WIN-AIO-SHARE"                       # nơi phát hành bản mới (nút Cập nhật)
 EXE_NAME = "Win AIO by Duy Anh.exe"
 IS_WIN = os.name == "nt"
@@ -91,7 +91,8 @@ VANPHONG = ("🧾", "Tiện ích văn phòng", r"github:minhhaibuitt/Caiwindao@t
             "Tiện ích văn phòng AIO của Hải Đỗ (cài Office, font, add-in Word/Excel...) - luôn tải bản mới nhất")
 # Nhóm gỡ phần mềm cứng đầu (v3.2). codeberg: giống github: (Forgejo có API phát hành giống GitHub)
 HIBIT = ("🧹", "HiBit Uninstaller", "winget:HiBitSoftware.HiBitUninstaller", "", "")
-MACRO_CLEANER = ("🧾", "Office Macro Cleaner", r"codeberg:yansuogaming/docm-remove|OfficeMacroCleaner.*portable.*\.(exe|zip|rar|7z)$", "pass=123",
+MACRO_CLEANER_OLD = "codeberg:yansuogaming/docm-remove"
+MACRO_CLEANER = ("🧾", "Office Macro Cleaner", "https://codeberg.org/yansuogaming/docm-remove/raw/branch/main/OfficeMacroCleaner_v2.1_Portable.rar", "pass=123",
                  "Dọn macro độc trong file Office (Yansuo, bản Portable mới nhất từ Codeberg) - tự giải nén rồi mở")
 TOTAL_CLEANER = ("🧼", "Total Cleaner", "https://drive.usercontent.google.com/download?id=1zzY8_uw3DLb2UWc_6YOAPm9Xnw54hwFx&export=download&authuser=0", "pass=123", "Total Cleaner (Google Drive) - tự giải nén (mật khẩu 123) rồi mở")
 UNINSTALLER = ("UNINSTALLER TOOL", [
@@ -1500,6 +1501,15 @@ class Store:
                                     "WHERE UPPER(TRIM(name))=? AND TRIM(COALESCE(src,''))=''", (src, note, nm))
                 self.commit(persist=False)
             done.add("t63a")
+            self.cfg["migrated"] = sorted(done)
+            self.save_config(persist=False)
+        if "t717a" not in done:
+            # v7.17: Office Macro Cleaner dùng link tải thẳng file v2.1 Portable trên Codeberg, pass giải nén 123
+            with self.lock:
+                self.db.execute("UPDATE apps SET src=?, args=? WHERE src LIKE ? OR src LIKE ?",
+                                (MACRO_CLEANER[2], MACRO_CLEANER[3], MACRO_CLEANER_OLD + "%", "%codeberg.org/yansuogaming/docm-remove%"))
+                self.commit(persist=False)
+            done.add("t717a")
             self.cfg["migrated"] = sorted(done)
             self.save_config(persist=False)
         if "t716a" not in done:

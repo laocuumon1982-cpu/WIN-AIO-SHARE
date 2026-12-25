@@ -29,7 +29,8 @@ T = [("github:localsend/localsend|^LocalSend-[\\d.]+-windows-x86-64\\.zip$", "ok
      ("github:localsend/localsend|khong_co_file_nay\\.exe$", "bad"),
      ("https://drive.google.com/file/d/1AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/view", "bad"),
      ("https://www.mediafire.com/file/zzzzzzzzzzzzzzz/khong_co.zip", "bad"),
-     ("https://github.com/khong-co-trang-nay-123/abc/releases/download/v1/x.exe", "bad")]
+     ("https://github.com/khong-co-trang-nay-123/abc/releases/download/v1/x.exe", "bad"),
+     (W.MACRO_CLEANER[2], "ok")]
 fail = []
 for src, want in T:
     a = {"id": 0, "name": src, "src": src, "kind": W.src_kind(src)}
@@ -37,6 +38,22 @@ for src, want in T:
     print(f"[{s:4}] mong {want:4} | {src} | {why}")
     if s != want:
         fail.append(src)
+# Office Macro Cleaner: tải thật file .rar trên Codeberg, giải nén bằng mật khẩu 123 như lúc bấm nút
+import os, tempfile, requests
+from pathlib import Path
+d = Path(tempfile.mkdtemp())
+r = requests.get(W.MACRO_CLEANER[2], timeout=120, headers={"User-Agent": "Mozilla/5.0"})
+print("Macro Cleaner:", r.status_code, r.headers.get("Content-Type"), len(r.content), "byte")
+(d / "omc.rar").write_bytes(r.content)
+z7 = next((x for x in (r"C:\Program Files\7-Zip\7z.exe", shutil.which("7z") or "") if x and os.path.exists(x)), None)
+if z7:
+    rr = subprocess.run([z7, "x", "-y", "-p123", f"-o{d / 'x'}", str(d / "omc.rar")], capture_output=True, text=True, errors="replace")
+    exes = [str(p.relative_to(d / "x")) for p in (d / "x").rglob("*.exe")]
+    print("  giải nén pass 123:", rr.returncode, "· exe:", exes)
+    if rr.returncode != 0 or not exes:
+        fail.append("MACRO_CLEANER giải nén")
+else:
+    print("  máy này không có 7-Zip - bỏ qua bước giải nén")
 db = sqlite3.connect("seed/winaio.db")
 apps = [{"id": i, "name": n, "src": s, "kind": W.src_kind(s), "group": g}
         for i, n, s, g in db.execute("SELECT a.id, a.name, a.src, g.name FROM apps a JOIN groups g ON g.id=a.group_id")]
