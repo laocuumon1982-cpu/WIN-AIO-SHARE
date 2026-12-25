@@ -1,3 +1,7 @@
+# Win AIO by Duy Anh v7.16
+
+- **NSFW Image Studio**: file cài nhúng trong tool đổi sang bản **v4.9** (thay v4.8). Máy đã có nút cũ tự trỏ sang file mới khi mở tool.
+
 # Win AIO by Duy Anh v7.15
 
 - Nhúng **winaio.db mới** của Duy Anh (chép đè dữ liệu mọi máy ở lần mở đầu tiên như các bản trước): nút Tool Test Laptop đã dùng link Google Drive mới, mật khẩu giải nén hp360.
