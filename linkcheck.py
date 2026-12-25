@@ -119,6 +119,8 @@ def check_mediafire(url):
 
 def check_web(url):
     s = _sess()
+    if "codeberg.org" in url.lower():        # Codeberg chặn User-Agent trình duyệt (trang chống bot) -> xưng tên tool như lúc tải
+        s.headers["User-Agent"] = "WinAIO"
     try:
         r = s.head(url, timeout=TIMEOUT, allow_redirects=True)
         code = r.status_code

@@ -724,6 +724,14 @@ def open_ps_window(cmd):
     return True
 
 
+DL_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36"
+
+
+def dl_ua(url):
+    """User-Agent khi tải: Codeberg chặn trình duyệt giả (trang chống bot Anubis bắt chạy JavaScript) -> xưng tên tool."""
+    return "WinAIO/" + APP_VERSION if "codeberg.org" in (url or "").lower() else DL_UA
+
+
 def resolve_github(src):
     """github:chủ/repo|mẫu-tên-file  ->  (link tải file mới nhất, tên bản). Link không bao giờ cũ vì luôn hỏi bản mới nhất."""
     if src.lower().startswith("page:"):
@@ -2609,7 +2617,7 @@ Remove-Item $d -Recurse -Force; 'OK'
         import requests
         url = self._gdrive_direct(url)
         s = requests.Session()
-        s.headers["User-Agent"] = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36"
+        s.headers["User-Agent"] = dl_ua(url)
         r = s.get(url, stream=True, timeout=30, allow_redirects=True)
         ctype = r.headers.get("Content-Type", "")
         if "text/html" in ctype:
