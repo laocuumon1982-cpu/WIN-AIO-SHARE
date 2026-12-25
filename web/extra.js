@@ -149,6 +149,9 @@ document.addEventListener("DOMContentLoaded", function addPresetBtn() {
   const u = document.createElement("button"); u.className = "btn"; u.id = "bChkUpd"; u.innerHTML = "🔄 Kiểm tra update";
   u.title = "So phần mềm đã có trên máy với bản mới nhất trên kho (winget, GitHub, trang tải) - có bản mới thì hiện nhãn UPDATE đỏ";
   u.onclick = () => checkUpdates(); go.parentElement.insertBefore(u, go);
+  const k = document.createElement("button"); k.className = "btn"; k.id = "bChkLink"; k.innerHTML = "🔗 Kiểm tra link";
+  k.title = "Kiểm tra link tải của mọi nút (winget, GitHub, Google Drive, MediaFire, web) còn dùng được không - nút hỏng hiện nhãn LINK HỎNG đỏ";
+  k.onclick = () => checkLinks(); go.parentElement.insertBefore(k, go);
   go.parentElement.insertBefore(b, go);
 });
 

@@ -199,7 +199,32 @@ $("lkOpen").onclick = openSettings;
 /* ---------------------------------------------------------------- Cài phần mềm */
 let FIT_N = 0;
 async function loadGroups() { const r = await api("groups"); G = r.groups; NCOL = r.columns; LAYOUT = r.layout || "grid"; FIT_N = r.fit_n || 0; TABS = r.tabs || null; renderGroups();
-  if (!instT) { instT = 1; loadInstalled(); } }
+  if (!instT) { instT = 1; loadInstalled(); }
+  api("link_status").then(x => { LINKS = (x && x.res) || {}; renderGroups(); }).catch(() => {}); }
+/* v7.14: kiểm tra link tải - nhãn LINK HỎNG (đỏ) / CẦN XEM (cam), danh sách nút hỏng để sửa */
+let LINKS = {};
+const linkBad = a => { const l = LINKS[a.id]; return l && (l.s === "bad" || l.s === "warn") ? l : null; };
+async function checkLinks() {
+  const r = await runJob("links_check", "Kiểm tra link tải của mọi nút", []);
+  if (!r.ok) return;
+  LINKS = r.result.status || {}; renderGroups(); toast(r.result.text, r.result.count.bad ? "err" : "");
+  linkReport();
+}
+function linkReport() {
+  const rows = [];
+  G.forEach(g => g.apps.forEach(a => { const l = linkBad(a); if (l) rows.push({a, g, l}); }));
+  rows.sort((x, y) => (x.l.s === "bad" ? 0 : 1) - (y.l.s === "bad" ? 0 : 1));
+  const nb = rows.filter(x => x.l.s === "bad").length, nw = rows.length - nb;
+  return dialog({title: "🔗 Kết quả kiểm tra link", width: 860,
+    body: rows.length ? `<div class="msg">${nb ? `<b style="color:#dc2626">${nb} nút hỏng</b> cần sửa` : "Không có nút hỏng"}${nw ? ` · <b style="color:#c2410c">${nw} nút cần xem lại</b> (chưa chắc hỏng: hết lượt tải, trang chặn kiểm tra tự động, lỗi mạng)` : ""}.</div>
+      <div class="lk-list">${rows.map((x, i) => `<div class="lk ${x.l.s}"><span class="lk-s">${x.l.s === "bad" ? "HỎNG" : "CẦN XEM"}</span>
+        <div class="lk-m"><b>${esc(x.a.icon || "")} ${esc(x.a.name)}</b> <small>${esc(x.g.name)}</small><div class="lk-w">${esc(x.l.why)}</div><code>${esc(x.a.src)}</code></div>
+        ${ADMIN ? `<button class="btn sm" data-lk="${i}" title="Sửa nguồn tải của nút này">✎ Sửa</button>` : ""}</div>`).join("")}</div>
+      ${ADMIN ? "" : '<div class="hint" style="margin:8px 0 0">Mở khóa Admin để sửa nút.</div>'}`
+      : `<div class="msg">✔ Tất cả link tải đều dùng được.</div>`,
+    buttons: [{text: "Đóng", cls: "red", def: true}],
+    onOpen: c => c.el.querySelectorAll("[data-lk]").forEach(b => b.onclick = () => { const x = rows[+b.dataset.lk]; c.close(null); editApp(x.a, x.g.id); })});
+}
 function allApps() { return G.flatMap(g => g.apps); }
 function renderGroups() {
   const q = norm($("q").value.trim());
@@ -208,11 +233,12 @@ function renderGroups() {
     const rows = g.apps.map(a => {
       const hit = !q || norm(a.name + " " + a.note + " " + g.name).includes(q);
       const wbad = a.wg && !a.wg.ok, wver = a.wg && a.wg.ok && a.wg.ver ? `\nwinget: bản mới nhất ${a.wg.ver}` : "";
+      const lk = linkBad(a), lkt = lk ? `\n🔗 ${lk.s === "bad" ? "LINK HỎNG" : "CẦN XEM"}: ${lk.why}` : "";
       const st = res[a.id], l = st === "run" || st === "wait" ? led("run", "sm") : st === "ok" ? led("ok", "sm") : st === "err" ? led("err", "sm") : "";
       return `<div class="arow${hit ? "" : " hide"}" data-a="${a.id}"${ADMIN ? ' draggable="true"' : ""}>
         <span class="chk${picked.has(a.id) ? " on" : ""}" data-act="pick"></span>
-        <button class="btn abtn" data-act="run" title="${esc(a.name + "\n" + (a.note ? a.note + "\n" : "") + (a.src || "Chưa có nguồn") + wver + (wbad ? "\n⚠ ID winget này không còn trong kho - Admin bấm ✎ để sửa" : ""))}">
-          <span class="ai">${esc(a.icon || "▫")}</span><span class="an">${esc(a.name)}</span>${l}<span class="cols"><span class="c-inst">${instTag(a)}</span><span class="c-upd">${updTag(a)}</span><span class="c-gpu">${gpuTag(a)}</span><span class="c-src"><span class="tag ${wbad ? "bad" : a.kind}">${wbad ? "ID LỖI" : /^codeberg:/i.test(a.src || "") ? "CODEBERG" : /^page:/i.test(a.src || "") ? "MỚI NHẤT" : KIND[a.kind]}</span></span></span></button>
+        <button class="btn abtn" data-act="run" title="${esc(a.name + "\n" + (a.note ? a.note + "\n" : "") + (a.src || "Chưa có nguồn") + wver + lkt + (wbad ? "\n⚠ ID winget này không còn trong kho - Admin bấm ✎ để sửa" : ""))}">
+          <span class="ai">${esc(a.icon || "▫")}</span><span class="an">${esc(a.name)}</span>${l}${lk ? `<span class="lkb ${lk.s}">${lk.s === "bad" ? "LINK HỎNG" : "CẦN XEM"}</span>` : ""}<span class="cols"><span class="c-inst">${instTag(a)}</span><span class="c-upd">${updTag(a)}</span><span class="c-gpu">${gpuTag(a)}</span><span class="c-src"><span class="tag ${lk ? (lk.s === "bad" ? "bad" : "lwarn") : wbad ? "bad" : a.kind}">${lk ? (lk.s === "bad" ? "LINK HỎNG" : "CẦN XEM") : wbad ? "ID LỖI" : /^codeberg:/i.test(a.src || "") ? "CODEBERG" : /^page:/i.test(a.src || "") ? "MỚI NHẤT" : KIND[a.kind]}</span></span></span></button>
         <span class="mv adm"><button class="ed xs" data-act="aup" title="Đưa nút lên">▲</button><button class="ed xs" data-act="adown" title="Đưa nút xuống">▼</button></span>
         <button class="ed adm" data-act="edit" title="Sửa tên / nguồn">✎</button></div>`;
     }).join("");
@@ -1065,20 +1091,29 @@ async function renderSettings() {
       <label class="ck"><input type="checkbox" id="sWg" ${s.winget_auto ? "checked" : ""}> Mở tool tự kiểm tra winget, bản cũ thì tự cài bản mới (chạy ngầm)
         <span style="color:var(--muted)">· trên máy: ${esc(s.winget.cur || "chưa có")}${s.winget.latest ? " · mới nhất: " + esc(s.winget.latest) : ""}</span></label>
       <div class="row-acts"><button class="btn green" id="sSave">✓ Lưu cài đặt</button></div></div>
-    <div class="sec"><h4>DANH SÁCH NÚT PHẦN MỀM</h4><div class="d">Dữ liệu nằm trong ${esc(s.data_dir)}\\winaio.db. Xuất ra file JSON để chép sang máy khác / USB khác.</div>
-      <div class="row-acts" style="margin-top:4px"><button class="btn" id="dExp">⇩ Xuất ra file JSON</button>
-        <button class="btn" id="dImp">⇧ Nhập từ file JSON</button><button class="btn out" id="dReset">↺ Khôi phục danh sách mặc định</button></div>
-      <div class="hint" style="margin-left:0;margin-top:8px">Mẹo: chép file JSON vào Data\\apps.json rồi mở tool, tool sẽ tự nhập (bản cũ được giữ trong Data\\Backup).</div></div>`;
+    <div class="sec"><h4>🔗 KIỂM TRA LINK TẢI</h4><div class="d">Hỏi từng nguồn (winget, GitHub, Google Drive, MediaFire, trang web) xem còn tải được không - không tải cả file.
+      Lần kiểm tra cuối: <b>${s.link_last ? new Date(s.link_last * 1000).toLocaleString("vi-VN") : "chưa kiểm tra"}</b></div>
+      <label class="ck"><input type="checkbox" id="sLk" ${s.link_auto !== false ? "checked" : ""}> Tự kiểm tra mỗi 7 ngày (chạy ngầm sau khi mở tool 2 phút, nút hỏng hiện nhãn LINK HỎNG đỏ)</label>
+      <div class="row-acts" style="margin-top:4px"><button class="btn red" id="dLk">🔗 Kiểm tra link ngay</button><button class="btn" id="dLkR">📋 Xem kết quả lần trước</button></div></div>
+    <div class="sec"><h4>XUẤT / NHẬP CẤU HÌNH</h4><div class="d">1 file <b>.winaio</b> chứa toàn bộ nhóm, nút, tab, hồ sơ cài đặt, link web, nút PowerShell và cài đặt của tool -
+      thay cho việc gửi config.json + winaio.db. Nhập file giữ nguyên mật khẩu Admin và nhật ký của máy đang dùng; bản cũ tự sao lưu vào Data\\Backup.</div>
+      <div class="row-acts" style="margin-top:4px"><button class="btn green" id="dExp">⇩ Xuất cấu hình (.winaio)</button>
+        <button class="btn" id="dImp">⇧ Nhập cấu hình (.winaio / .json)</button><button class="btn out" id="dReset">↺ Khôi phục danh sách mặc định</button></div>
+      <div class="hint" style="margin-left:0;margin-top:8px">Dữ liệu đang dùng: ${esc(s.data_dir)}\\config.json + winaio.db. File .json (bản xuất cũ, chỉ có danh sách nút) vẫn nhập được.</div></div>`;
   $("sDirPick").onclick = async () => { const p = await api("pick_folder"); if (p) $("sDir").value = p; };
   $("sDirOpen").onclick = () => api("open_path", $("sDir").value);
-  $("sSave").onclick = async () => { await api("save_settings", {download_dir: $("sDir").value.trim(), keep_installer: $("sKeep").checked, winget_auto: $("sWg").checked}); toast("Đã lưu cài đặt"); renderSettings(); };
-  $("dExp").onclick = async () => toast("Đã xuất: " + await api("export_data"));
+  $("sSave").onclick = async () => { await api("save_settings", {download_dir: $("sDir").value.trim(), keep_installer: $("sKeep").checked, winget_auto: $("sWg").checked, link_auto: $("sLk").checked}); toast("Đã lưu cài đặt"); renderSettings(); };
+  $("sLk").onchange = () => api("save_settings", {link_auto: $("sLk").checked});
+  $("dLk").onclick = () => checkLinks();
+  $("dLkR").onclick = async () => { LINKS = ((await api("link_status")) || {}).res || {}; linkReport(); };
+  $("dExp").onclick = async () => { const r = await api("cfg_export"); toast(`Đã xuất ${r.count.groups} nhóm, ${r.count.apps} nút → ${r.path}`); };
   $("dImp").onclick = async () => {
     let p = await api("pick_file");
-    if (!p && !window.pywebview) p = await promptBox("Nhập danh sách", "Đường dẫn file JSON:", "");
+    if (!p && !window.pywebview) p = await promptBox("Nhập cấu hình", "Đường dẫn file .winaio (hoặc .json):", "");
     if (!p) return;
-    if (!(await confirmBox("Nhập danh sách", "Thay toàn bộ nút hiện tại bằng nội dung file này?\n(Danh sách hiện tại được tự sao lưu vào Data\\Backup)"))) return;
-    const m = await api("import_file", p); if (m) toast(m, "err"); else { toast("Đã nhập danh sách"); loadGroups(); }
+    if (!(await confirmBox("⇧ Nhập cấu hình", "Thay toàn bộ nhóm, nút, tab và cài đặt hiện tại bằng nội dung file này?\n(Mật khẩu Admin + nhật ký của máy này được giữ nguyên, bản cũ tự sao lưu vào Data\\Backup)", "⇧ Nhập"))) return;
+    const r = await api("cfg_import", p); toast(r.text, r.ok ? "" : "err");
+    if (r.ok && r.reload) setTimeout(() => location.reload(), 1200);
   };
   $("dReset").onclick = async () => { if (await confirmBox("Khôi phục mặc định", "Thay toàn bộ nút bằng danh sách mặc định?\n(Danh sách hiện tại được tự sao lưu vào Data\\Backup)")) { await api("reset_defaults"); loadGroups(); toast("Đã khôi phục"); } };
 }

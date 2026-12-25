@@ -1,3 +1,8 @@
+# Win AIO by Duy Anh v7.14
+
+- **🔗 Kiểm tra link tải**: nút mới cạnh "Kiểm tra update" (Cài phần mềm WIN) và trong Cài đặt. Tool hỏi từng nguồn của mọi nút - winget (ID còn trong kho không), GitHub (còn kho, còn bản phát hành, còn file khớp mẫu), Google Drive (file còn, còn chia sẻ công khai, có đang hết lượt tải), MediaFire, link web, file nhúng - chỉ hỏi máy chủ, không tải cả file. Nút hỏng hiện nhãn **LINK HỎNG** đỏ, nút chưa chắc hiện **CẦN XEM** cam, kèm bảng danh sách có nút ✎ Sửa. Mặc định tự kiểm tra ngầm 7 ngày / lần (tắt được trong Cài đặt).
+- **⇩⇧ Xuất / nhập cấu hình bằng 1 file `.winaio`** (Cài đặt): chứa toàn bộ nhóm, nút, tab, hồ sơ cài đặt, link web, nút PowerShell và cài đặt của tool - thay cho việc gửi config.json + winaio.db. Nhập file giữ nguyên mật khẩu Admin và nhật ký của máy đang dùng, bản cũ tự sao lưu vào Data\Backup\TruocKhiNhap_...; file .json kiểu cũ vẫn nhập được.
+
 # Win AIO by Duy Anh v7.13
 
 - **Tên máy chính xác hơn**: Lenovo (và máy ghi mã máy vào Model) giờ hiện tên bán ra kèm mã, ví dụ `Lenovo Yoga Air 14 IMH9 (83CV)` thay vì `LENOVO 83CV`, `ThinkPad T14 Gen 2i (20XW00ABUS)`. Tên lấy từ ô Version / System Family trong BIOS (bảng SMBIOS) như các tool kiểm tra máy khác.

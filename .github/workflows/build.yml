@@ -48,6 +48,12 @@ jobs:
           assert not c.active and "mất thao tác từ xa" in L and "LỖI" not in L, "khong tu mo khi mat remote: " + L
           print("CURTAIN OK")
           '@ | python -
+      - name: Thu kiem tra link tai (linkcheck.py) - mang that
+        shell: pwsh
+        timeout-minutes: 15
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python -X utf8 selftest_links.py
       - name: Thu ma may (hwid.py) - doc SMBIOS, so voi WMI, on dinh
         shell: pwsh
         env:

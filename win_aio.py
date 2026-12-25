@@ -23,6 +23,7 @@ import secrets
 import shlex
 import shutil
 import sqlite3
+import tempfile
 import subprocess
 import sys
 import threading
@@ -36,12 +37,13 @@ import extra
 import apple
 import officex
 import fileown
+import linkcheck
 import hwid
 import w11b
 import curtain
 
 APP_TITLE = "WIN AIO"
-APP_VERSION = "v7.13"
+APP_VERSION = "v7.14"
 REPO = "laocuumon1982-cpu/WIN-AIO-SHARE"                       # nơi phát hành bản mới (nút Cập nhật)
 EXE_NAME = "Win AIO by Duy Anh.exe"
 IS_WIN = os.name == "nt"
@@ -1060,6 +1062,7 @@ class Store:
                 src TEXT, args TEXT, note TEXT, ord INTEGER);
             CREATE TABLE IF NOT EXISTS history(id INTEGER PRIMARY KEY, ts TEXT, name TEXT, src TEXT,
                 status TEXT, detail TEXT);
+            CREATE TABLE IF NOT EXISTS link_check(app_id INTEGER PRIMARY KEY, src TEXT, s TEXT, why TEXT, ts REAL);
         """)
         cols_ = [r[1] for r in self.db.execute("PRAGMA table_info(groups)")]
         if "col" not in cols_:
@@ -3641,6 +3644,9 @@ class Api:
             except Exception:               # noqa: BLE001
                 pass
             shutil.rmtree(Path(DATA) / "Tools" / "Win11Builder", ignore_errors=True)   # v7.7: Win11 Builder chạy trong tool, bỏ exe cũ
+        if not getattr(Api, "_LINK_AUTO", False) and IS_WIN and not FAKE and "--selftest" not in sys.argv:
+            Api._LINK_AUTO = True            # v7.14: tự kiểm tra link tải định kỳ (mặc định 7 ngày / lần, chạy ngầm)
+            threading.Thread(target=self._links_auto, daemon=True).start()
         if "--autorun" in sys.argv:          # v6.7: ISO làm bằng Custom ISO - lần đăng nhập đầu tự cài phần mềm đã chọn
             threading.Thread(target=self._autorun, daemon=True).start()
 
@@ -4323,7 +4329,7 @@ class Api:
         self._need_admin()
         c = self._s.cfg
         return {"download_dir": c.get("download_dir"), "keep_installer": c.get("keep_installer", True),
-                "winget_auto": c.get("winget_auto", True), "winget": self._e.winget, "data_dir": str(DATA), "dl_path": str(self._e.dl_path()), "on_disk": self._s.on_disk}
+                "winget_auto": c.get("winget_auto", True), "link_auto": c.get("link_auto", True), "link_last": c.get("link_last") or 0, "winget": self._e.winget, "data_dir": str(DATA), "dl_path": str(self._e.dl_path()), "on_disk": self._s.on_disk}
 
     # ---- đăng nhập khi mở tool (v5.7)
     def login_info(self):
@@ -4369,7 +4375,7 @@ class Api:
 
     def save_settings(self, d):
         self._need_admin()
-        for k in ("download_dir", "keep_installer", "winget_auto"):
+        for k in ("download_dir", "keep_installer", "winget_auto", "link_auto"):
             if k in d:
                 self._s.cfg[k] = d[k]
         self._s.save_config()
@@ -4974,7 +4980,7 @@ class Api:
     M_JOB = {"uninstall_run", "appx_remove", "clean_scan", "clean_run", "folder_sizes", "capcut_clean", "metadata_strip", "backup_user",
              "restore_user", "zalo_backup", "zalo_restore", "browser_backup", "browser_restore", "sha256_file", "iso_download", "wg_upgrades", "wg_upgrade",
              "fix_sfc", "fix_dism", "fix_wu", "fix_store", "fix_printer", "fix_all", "win11_tidy", "font_install", "apps_export",
-             "apps_import", "apps_check_update", "drv_wu_scan", "drv_wu_install", "bench_disk", "bench_cpu", "ventoy_install", "ventoy_copy", "preset_run",
+             "apps_import", "apps_check_update", "links_check", "drv_wu_scan", "drv_wu_install", "bench_disk", "bench_cpu", "ventoy_install", "ventoy_copy", "preset_run",
              "mac_list", "mac_download", "ios_download", "irst_get", "wifi_get", "embed_install", "rufus_run", "tools3u_run", "itunes_run", "avl_run", "winpeavl_run", "anhdv_run", "ciso_editions", "ciso_build", "ciso_get_iso", "tk_take", "tk_reset", "tk_delete", "llm_scan", "ollama_install", "ollama_pull", "macoffice_dl", "macusb_get",
              "lic_key", "lic_cid", "crack_clear", "win_clear_key", "to_volume", "off_remove", "off_tune"}
 
@@ -4998,6 +5004,8 @@ class Api:
             return mgr.job_start(label, self._e.preset_run, *args)
         if name == "apps_check_update":
             return mgr.job_start(label, self._apps_check_update, *args)
+        if name == "links_check":
+            return mgr.job_start(label, self._links_check, *args)
         if name == "ciso_build":
             return mgr.job_start(label, self._ciso_build, *args)
         if name in ("tk_take", "tk_reset", "tk_delete", "llm_scan", "ollama_install", "ollama_pull"):
@@ -5038,6 +5046,182 @@ class Api:
 
     def battery_report(self):
         return battery_report_html()
+
+    # ---------------------------------------------------------------- v7.14: kiểm tra link tải của mọi nút
+    def _links_apps(self):
+        return [dict(a, group=g["name"]) for g in self._s.groups() for a in g["apps"]]
+
+    def _links_check(self, j, quiet=False):
+        apps = self._links_apps()
+        j["pct"], j["text"] = 0, f"Đang kiểm tra link của {len(apps)} nút..."
+        if FAKE:
+            res = {}
+            for i, a in enumerate(apps):
+                k = a["kind"]
+                s_, why = ("skip", "") if k in ("cmd", "ps", "office", "file") else ("ok", "")
+                if a["name"] in ("Viber", "Manga Downloader"):
+                    s_, why = "bad", ("ID winget 'Viber.Viber' không còn trong kho (đã đổi tên hoặc bị gỡ) - Admin bấm ✎ để đổi ID"
+                                      if a["name"] == "Viber" else "File MediaFire đã bị xóa hoặc link sai")
+                elif a["name"] in ("Zoom", "AI FaceSwap"):
+                    s_, why = "warn", "Google Drive tạm hết lượt tải (thử lại sau 24 giờ hoặc tạo bản sao file)"
+                res[str(a["id"])] = {"s": s_, "why": why, "src": a["src"], "name": a["name"], "group": a["group"]}
+                if i % 10 == 0:
+                    j["pct"], j["text"] = i * 100 // max(1, len(apps)), f"Đã kiểm tra {i}/{len(apps)}: {a['name']}"
+                    time.sleep(0.05)
+            r = {"ts": time.time(), "res": res, "total": len(apps),
+                 "count": {k: sum(1 for v in res.values() if v["s"] == k) for k in ("ok", "bad", "warn", "skip")}}
+        else:
+            ctx = {"winget": lambda pkg: self._e.winget_check(pkg, force=True), "resolve": resolve_github,
+                   "embed_ok": lambda n: extra._embed_file(n).exists()}
+
+            def prog(p, t):
+                j["pct"], j["text"] = p, t
+            r = linkcheck.run(apps, ctx, prog)
+        with self._s.lock:
+            self._s.db.execute("DELETE FROM link_check")
+            self._s.db.executemany("INSERT INTO link_check(app_id, src, s, why, ts) VALUES(?,?,?,?,?)",
+                                   [(int(k), v["src"], v["s"], v["why"], r["ts"]) for k, v in r["res"].items() if v["s"] != "skip"])
+            self._s.commit(persist=self._s.on_disk)
+        self._s.cfg["link_last"] = r["ts"]
+        self._s.save_config(persist=self._s.on_disk)
+        c = r["count"]
+        text = (f"Đã kiểm tra {r['total']} nút: {c['ok']} dùng được" + (f", {c['bad']} hỏng" if c["bad"] else "") +
+                (f", {c['warn']} cần xem lại" if c["warn"] else "") + (f", {c['skip']} không có link (lệnh, Office...)" if c["skip"] else "") + ".")
+        self._e.log("🔗 " + text, "warn" if c["bad"] else "ok")
+        if c["bad"] and not quiet:
+            for v in sorted((v for v in r["res"].values() if v["s"] == "bad"), key=lambda v: (v["group"], v["name"])):
+                self._e.log(f"   ✖ {v['group']} › {v['name']}: {v['why']}", "err")
+        self._s.hist_ver = getattr(self._s, "hist_ver", 0)
+        return {"text": text, "count": c, "status": self.link_status()["res"]}
+
+    def link_status(self):
+        """Kết quả lần kiểm tra link gần nhất (bỏ nút đã đổi nguồn sau lần kiểm tra)."""
+        with self._s.lock:
+            rows = self._s.db.execute("SELECT l.app_id, l.s, l.why, l.ts FROM link_check l JOIN apps a ON a.id=l.app_id AND a.src=l.src").fetchall()
+        return {"ts": self._s.cfg.get("link_last") or 0, "auto": self._s.cfg.get("link_auto", True),
+                "res": {str(r[0]): {"s": r[1], "why": r[2]} for r in rows if r[1] in ("bad", "warn")}}
+
+    def _links_auto(self):
+        time.sleep(120)                      # để tool mở xong, winget tự cập nhật xong rồi mới chạy
+        c = self._s.cfg
+        if c.get("link_auto", True) is False or time.time() - (c.get("link_last") or 0) < 7 * 86400:
+            return
+        try:
+            self._links_check({"pct": 0, "text": ""}, quiet=True)
+        except Exception as e:              # noqa: BLE001
+            self._e.log("🔗 Tự kiểm tra link lỗi: " + str(e), "dim")
+
+    # ---------------------------------------------------------------- v7.14: xuất / nhập toàn bộ cấu hình bằng 1 file .winaio
+    CFG_LOCAL = ("window", "admin_salt", "admin_hash")          # của riêng từng máy: nhập file không ghi đè
+
+    def cfg_export(self):
+        self._need_admin()
+        self._need_full()
+        self._s.ensure_disk()
+        BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+        pc = re.sub(r"[^\w-]", "", os.environ.get("COMPUTERNAME", "PC"))[:20] or "PC"
+        out = BACKUP_DIR / f"WinAIO_CauHinh_{pc}_{dt.datetime.now():%Y%m%d_%H%M%S}.winaio"
+        tmp = Path(tempfile.mkdtemp(prefix="winaio_exp_"))
+        try:
+            dbf = tmp / "winaio.db"
+            disk = sqlite3.connect(str(dbf))
+            with self._s.lock:
+                self._s.db.commit()
+                self._s.db.backup(disk)
+                cfg = {k: v for k, v in self._s.cfg.items() if k != "window"}
+            for t in ("history", "link_check"):          # nhật ký cài đặt + kết quả kiểm tra link là của riêng máy này
+                disk.execute(f"DELETE FROM {t}") if disk.execute("SELECT 1 FROM sqlite_master WHERE name=?", (t,)).fetchone() else None
+            disk.commit()
+            disk.execute("VACUUM")
+            n = {"groups": disk.execute("SELECT COUNT(*) FROM groups").fetchone()[0], "apps": disk.execute("SELECT COUNT(*) FROM apps").fetchone()[0],
+                 "tabs": len(cfg.get("app_tabs") or [])}
+            disk.close()
+            man = {"app": APP_TITLE, "kind": "winaio-config", "format": 1, "version": APP_VERSION, "exported": now(),
+                   "pc": os.environ.get("COMPUTERNAME", ""), "count": n}
+            with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+                z.writestr("manifest.json", json.dumps(man, ensure_ascii=False, indent=2))
+                z.writestr("config.json", json.dumps(cfg, ensure_ascii=False, indent=2))
+                z.write(dbf, "winaio.db")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        if IS_WIN and not FAKE:
+            subprocess.Popen(["explorer", "/select,", str(out)])
+        self._e.log(f"⇩ Đã xuất cấu hình: {out.name} ({n['groups']} nhóm, {n['apps']} nút, {n['tabs']} tab)", "ok")
+        return {"path": str(out), "count": n}
+
+    def cfg_import(self, path):
+        """Nhập file .winaio (thay toàn bộ nút, nhóm, tab, cài đặt; giữ mật khẩu Admin + nhật ký của máy này).
+        Bản cũ tự sao lưu vào Data\\Backup\\TruocKhiNhap_.... File .json kiểu cũ thì nhập danh sách nút như trước."""
+        self._need_admin()
+        self._need_full()
+        p = Path(str(path or "").strip().strip('"'))
+        if p.suffix.lower() == ".json":
+            m = self.import_file(str(p))
+            return {"ok": not m, "text": m or "Đã nhập danh sách nút từ file JSON", "reload": not m}
+        if not p.is_file():
+            return {"ok": False, "text": "Không thấy file: " + str(p)}
+        tmp = Path(tempfile.mkdtemp(prefix="winaio_imp_"))
+        try:
+            try:
+                with zipfile.ZipFile(p) as z:
+                    names = set(z.namelist())
+                    if not {"manifest.json", "config.json", "winaio.db"} <= names:
+                        return {"ok": False, "text": "File không phải bản xuất cấu hình của Win AIO (.winaio)"}
+                    man = json.loads(z.read("manifest.json").decode("utf-8"))
+                    cfg = json.loads(z.read("config.json").decode("utf-8"))
+                    (tmp / "winaio.db").write_bytes(z.read("winaio.db"))
+            except (zipfile.BadZipFile, ValueError, KeyError) as e:
+                return {"ok": False, "text": "File hỏng hoặc không đúng định dạng: " + str(e)}
+            if man.get("kind") != "winaio-config" or not isinstance(cfg, dict):
+                return {"ok": False, "text": "File không phải bản xuất cấu hình của Win AIO (.winaio)"}
+            src = sqlite3.connect(str(tmp / "winaio.db"))
+            try:
+                if src.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+                    return {"ok": False, "text": "Dữ liệu trong file bị hỏng (integrity_check)"}
+                tabs = {r[0] for r in src.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+                if not {"groups", "apps"} <= tabs:
+                    return {"ok": False, "text": "File không có danh sách nhóm / nút"}
+                n = {"groups": src.execute("SELECT COUNT(*) FROM groups").fetchone()[0], "apps": src.execute("SELECT COUNT(*) FROM apps").fetchone()[0]}
+                st = self._s
+                st.ensure_disk()
+                bk = BACKUP_DIR / f"TruocKhiNhap_{dt.datetime.now():%Y%m%d_%H%M%S}"     # sao lưu bản đang dùng
+                bk.mkdir(parents=True, exist_ok=True)
+                with st.lock:
+                    st.db.commit()
+                    b = sqlite3.connect(str(bk / "winaio.db"))
+                    st.db.backup(b)
+                    b.close()
+                    save_json(bk / "config.json", st.cfg)
+                    hist = st.db.execute("SELECT ts, name, src, status, detail FROM history ORDER BY id").fetchall()
+                    keep = {k: st.cfg[k] for k in self.CFG_LOCAL if k in st.cfg}
+                    scale = dict(st.cfg.get("ui_scale") or {})
+                    src.backup(st.db)                       # thay toàn bộ dữ liệu
+                    st.db.row_factory = sqlite3.Row
+                    st.db.executescript("""CREATE TABLE IF NOT EXISTS link_check(app_id INTEGER PRIMARY KEY, src TEXT, s TEXT, why TEXT, ts REAL);
+                        CREATE TABLE IF NOT EXISTS winget_info(pkg TEXT PRIMARY KEY, ok INTEGER, ver TEXT, url TEXT, pname TEXT, checked REAL);
+                        CREATE TABLE IF NOT EXISTS weblinks(id INTEGER PRIMARY KEY, grp TEXT, icon TEXT, name TEXT, url TEXT, ord INTEGER);
+                        CREATE TABLE IF NOT EXISTS presets(id INTEGER PRIMARY KEY, name TEXT, icon TEXT, apps TEXT, tools TEXT, opts TEXT, ord INTEGER);
+                        CREATE TABLE IF NOT EXISTS history(id INTEGER PRIMARY KEY, ts TEXT, name TEXT, src TEXT, status TEXT, detail TEXT);""")
+                    st.db.execute("DELETE FROM history")
+                    st.db.executemany("INSERT INTO history(ts, name, src, status, detail) VALUES(?,?,?,?,?)", [tuple(h) for h in hist])
+                    st.db.execute("DELETE FROM link_check")
+                    new = dict(DEFAULT_CONFIG)
+                    new.update({k: v for k, v in cfg.items() if k not in self.CFG_LOCAL})
+                    new.update(keep)
+                    new["ui_scale"] = {**(cfg.get("ui_scale") or {}), **scale}
+                    st.cfg = new
+                    st._migrate()                           # file xuất từ bản cũ -> cập nhật nút như lúc mở tool
+                    st.db.commit()
+                    st.save_config()
+                    st.hist_ver = getattr(st, "hist_ver", 0) + 1
+            finally:
+                src.close()
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        txt = (f"Đã nhập cấu hình từ {p.name}: {n['groups']} nhóm, {n['apps']} nút" + (f" (xuất từ máy {man.get('pc')}, Win AIO {man.get('version')})" if man.get("pc") else "") +
+               f". Bản cũ đã sao lưu vào Data\\Backup\\{bk.name}")
+        self._e.log("⇧ " + txt, "ok")
+        return {"ok": True, "text": txt, "reload": True}
 
     def hwid_info(self):
         """Mã máy (Hardware ID) của máy đang chạy Win AIO: {id, name, parts, weak, maker, model}."""
