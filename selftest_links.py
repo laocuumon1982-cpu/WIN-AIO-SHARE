@@ -45,6 +45,24 @@ print("\nTOÀN BỘ NÚT TRONG DỮ LIỆU NHÚNG:", r["count"], "/", r["total"]
 for v in sorted(r["res"].values(), key=lambda v: (v["s"], v["group"], v["name"])):
     if v["s"] in ("bad", "warn"):
         print(f"  [{v['s'].upper():4}] {v['group']} › {v['name']} | {v['src']} | {v['why']}")
+# Office Macro Cleaner (Codeberg, file .rar có mật khẩu 123): tìm link, tải thật, giải nén bằng mật khẩu như lúc bấm nút
+import os
+import pathlib
+import requests
+import tempfile
+url, ver = W.resolve_github(W.MACRO_CLEANER[2])
+print("\nOffice Macro Cleaner ->", url, ver)
+d = pathlib.Path(tempfile.mkdtemp())
+f = d / url.rsplit("/", 1)[-1]
+f.write_bytes(requests.get(url, timeout=120, headers={"User-Agent": "WinAIO"}).content)
+print("   tải:", f.name, f.stat().st_size, "byte")
+seven = [str(pathlib.Path(os.environ.get(k, "")) / "7-Zip" / "7z.exe") for k in ("ProgramW6432", "ProgramFiles")]
+print("   7-Zip:", [x for x in seven if os.path.exists(x)])
+ok = W.Engine._unarchive(f, d / "x", W.MACRO_CLEANER[3].split("=", 1)[1])
+exes = [str(x.relative_to(d / "x")) for x in (d / "x").rglob("*.exe")] if ok else []
+print("   giải nén mật khẩu 123:", ok, exes)
+if not ok or not exes or "OfficeMacroCleaner_v2.1_Portable.rar" not in url:
+    fail.append("macro_cleaner")
 if fail:
     print("SAI:", fail)
     sys.exit(1)
