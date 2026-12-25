@@ -12,6 +12,7 @@ Máy lắp ráp có SMBIOS toàn giá trị rác: dùng thêm MachineGuid của 
 import ctypes
 import hashlib
 import os
+import re
 import struct
 import sys
 
@@ -68,7 +69,7 @@ def parse(ver, d):
         s = lambda off: (strs[fmt[off] - 1].decode("latin-1", "ignore").strip()      # noqa: E731
                          if off < len(fmt) and 0 < fmt[off] <= len(strs) else "")
         if t == 1 and "uuid" not in out:
-            out["maker"], out["model"], out["sys_serial"] = s(4), s(5), s(7)
+            out["maker"], out["model"], out["version"], out["sys_serial"], out["family"] = s(4), s(5), s(6), s(7), s(0x1A)
             if ln >= 0x19:
                 u = fmt[8:24]
                 if (major, minor) >= (2, 6):          # 3 trường đầu little-endian (giống Win32_ComputerSystemProduct.UUID)
@@ -85,6 +86,28 @@ def parse(ver, d):
             break
         i = j + 2
     return out
+
+
+def _friendly(v, maker, model):
+    v = _ok(v)
+    if not v or v.lower() in (maker or "").lower() or v.lower() == (model or "").lower():
+        return ""
+    if not re.search(r"[A-Za-z]{3}", v) or re.fullmatch(r"(?i)(rev\.?\s*)?v?[\d.]+[a-z]?|[\w.]*\d+\.\d+[\w.]*", v):
+        return ""                           # "1.0", "Rev 1.02", "A01"... là số phiên bản, không phải tên máy
+    return v
+
+
+def friendly_model(info):
+    """Tên máy dễ đọc. Lenovo (và vài hãng) ghi mã máy vào Model (83CV, 20XW00ABUS), tên bán ra nằm ở Version / System Family
+    -> "Yoga Air 14 IMH9 (83CV)". Hãng khác giữ nguyên Model."""
+    maker, model = (info.get("maker") or "").strip(), (info.get("model") or "").strip()
+    code = bool(re.fullmatch(r"[0-9A-Z]{4,12}", model or "") and re.search(r"\d", model or ""))
+    if not (code or "lenovo" in maker.lower()):
+        return model
+    name = _friendly(info.get("version"), maker, model) or _friendly(info.get("family"), maker, model)
+    if not name:
+        return model
+    return f"{name} ({model})" if model and model.lower() not in name.lower() else name
 
 
 def machine_guid():
@@ -132,7 +155,8 @@ def get(refresh=False):
     except Exception:                       # noqa: BLE001
         info = {}
     res = compute(info, machine_guid() if sys.platform == "win32" else "")
-    res.update({"name": (os.environ.get("COMPUTERNAME") or "").upper(), "maker": info.get("maker", ""), "model": info.get("model", "")})
+    res.update({"name": (os.environ.get("COMPUTERNAME") or "").upper(), "maker": info.get("maker", ""), "model": info.get("model", ""),
+                "family": info.get("family", ""), "version": info.get("version", ""), "friendly": friendly_model(info)})
     _CACHE.clear()
     _CACHE.update(res)
     return dict(res)

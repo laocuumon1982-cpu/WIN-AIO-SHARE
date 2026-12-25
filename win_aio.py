@@ -41,7 +41,7 @@ import w11b
 import curtain
 
 APP_TITLE = "WIN AIO"
-APP_VERSION = "v7.12"
+APP_VERSION = "v7.13"
 REPO = "laocuumon1982-cpu/WIN-AIO-SHARE"                       # nơi phát hành bản mới (nút Cập nhật)
 EXE_NAME = "Win AIO by Duy Anh.exe"
 IS_WIN = os.name == "nt"
@@ -1959,6 +1959,9 @@ class Engine:
                 if FAKE:
                     h.update(id="BDDA-1394-5D78-6D39", parts=["UUID mainboard", "Serial máy", "Serial mainboard", "Mã CPU"], weak=False)
                 r["pc"]["hwid"] = h
+                fm = h.get("friendly") or ""           # v7.13: Lenovo 83CV -> Yoga Air 14 IMH9 (83CV)
+                if fm and not FAKE and fm != r["pc"].get("model") and (r["pc"].get("model") or "").strip().lower() in fm.lower():
+                    r["pc"]["model_code"], r["pc"]["model"] = r["pc"].get("model", ""), fm
             except Exception:               # noqa: BLE001
                 pass
         return r
