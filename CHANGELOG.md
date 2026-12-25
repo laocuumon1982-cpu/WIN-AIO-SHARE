@@ -1,3 +1,7 @@
+# Win AIO by Duy Anh v7.15
+
+- Nhúng **winaio.db mới** của Duy Anh (chép đè dữ liệu mọi máy ở lần mở đầu tiên như các bản trước): nút Tool Test Laptop đã dùng link Google Drive mới, mật khẩu giải nén hp360.
+
 # Win AIO by Duy Anh v7.14
 
 - **🔗 Kiểm tra link tải**: nút mới cạnh "Kiểm tra update" (Cài phần mềm WIN) và trong Cài đặt. Tool hỏi từng nguồn của mọi nút - winget (ID còn trong kho không), GitHub (còn kho, còn bản phát hành, còn file khớp mẫu), Google Drive (file còn, còn chia sẻ công khai, có đang hết lượt tải), MediaFire, link web, file nhúng - chỉ hỏi máy chủ, không tải cả file. Nút hỏng hiện nhãn **LINK HỎNG** đỏ, nút chưa chắc hiện **CẦN XEM** cam, kèm bảng danh sách có nút ✎ Sửa. Mặc định tự kiểm tra ngầm 7 ngày / lần (tắt được trong Cài đặt).

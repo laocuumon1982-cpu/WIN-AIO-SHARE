@@ -1,4 +1,3 @@
-# Win AIO by Duy Anh v7.14
+# Win AIO by Duy Anh v7.15
 
-- **🔗 Kiểm tra link tải**: nút mới cạnh "Kiểm tra update" (Cài phần mềm WIN) và trong Cài đặt. Tool hỏi từng nguồn của mọi nút - winget (ID còn trong kho không), GitHub (còn kho, còn bản phát hành, còn file khớp mẫu), Google Drive (file còn, còn chia sẻ công khai, có đang hết lượt tải), MediaFire, link web, file nhúng - chỉ hỏi máy chủ, không tải cả file. Nút hỏng hiện nhãn **LINK HỎNG** đỏ, nút chưa chắc hiện **CẦN XEM** cam, kèm bảng danh sách có nút ✎ Sửa. Mặc định tự kiểm tra ngầm 7 ngày / lần (tắt được trong Cài đặt).
-- **⇩⇧ Xuất / nhập cấu hình bằng 1 file `.winaio`** (Cài đặt): chứa toàn bộ nhóm, nút, tab, hồ sơ cài đặt, link web, nút PowerShell và cài đặt của tool - thay cho việc gửi config.json + winaio.db. Nhập file giữ nguyên mật khẩu Admin và nhật ký của máy đang dùng, bản cũ tự sao lưu vào Data\Backup\TruocKhiNhap_...; file .json kiểu cũ vẫn nhập được.
+- Nhúng **winaio.db mới** của Duy Anh (chép đè dữ liệu mọi máy ở lần mở đầu tiên như các bản trước): nút Tool Test Laptop đã dùng link Google Drive mới, mật khẩu giải nén hp360.
