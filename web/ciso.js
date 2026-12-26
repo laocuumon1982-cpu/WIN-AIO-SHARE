@@ -36,7 +36,7 @@ function cisoRender() {
     <div class="ci-f ci-iso"><label>💿 ISO gốc</label><div class="ci-row">
       <input id="ciIso" placeholder="Tệp ISO Windows 10/11" value="${esc(S.iso || "")}" spellcheck="false">
       <button class="btn blue" id="ciPick">📂 Chọn ISO</button><button class="btn ghostg" id="ciGet" title="Tự tải ISO Windows 11 mới nhất chính chủ Microsoft (gồm Home / Pro / Education) rồi chọn luôn">⬇ Tải ISO</button></div></div>
-    <div class="ci-f"><label>🪟 Phiên bản</label><div class="ci-row"><select id="ciEd"></select><button class="btn sm" id="ciEdR" title="Đọc lại phiên bản trong ISO">↻</button></div></div>
+    <div class="ci-f"><label>🪟 Phiên bản</label><div class="ci-row"><select id="ciEd"></select><button class="btn sm" id="ciEdR" title="Đọc lại phiên bản trong ISO">↻</button><button class="btn sm" id="ciOem" title="Chọn đúng bản Windows (Home / Home Single Language / Pro...) theo key hãng gắn trong BIOS máy đang chạy tool - cài xong Windows tự kích hoạt">🔑</button></div></div>
     <div class="ci-f ci-sm"><label>🗜️ Kiểu nén</label><select id="ciOpt"><option value="1"${S.optimize ? " selected" : ""}>Tối ưu dung lượng</option><option value="0"${S.optimize ? "" : " selected"}>Nhanh (giữ nguyên)</option></select></div>
     <div class="ci-f"><label>🕒 Múi giờ</label><select id="ciTz">${tz}</select></div>
     <div class="ci-f ci-btn"><label>&nbsp;</label><button class="btn" id="ciSet">⚙ Thiết lập ISO</button></div>
@@ -148,6 +148,7 @@ function ciBar() {
 }
 
 function ciWire() {
+  if ($("ciOem")) $("ciOem").onclick = () => ciOemPick();
   const S = CI.state, C = CI.cat;
   const setIso = p => { if (p === S.iso && CIED.length) return; S.iso = p; $("ciIso").value = p; CIED = []; S.edition = ""; ciEdFill(); ciSave(); ciBar(); if (p) ciReadEd(); };
   $("ciPick").onclick = async () => { const p = await api("pick_file_abs"); if (p) setIso(p); else if (p === null && !window.pywebview) toast("Bản trình duyệt: hãy gõ đường dẫn ISO vào ô", "err"); };

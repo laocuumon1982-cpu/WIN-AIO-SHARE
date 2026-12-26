@@ -36,14 +36,17 @@ import mgr
 import extra
 import apple
 import officex
+import dl
 import fileown
 import linkcheck
+import report
+import sysinfo_ps
 import hwid
 import w11b
 import curtain
 
 APP_TITLE = "WIN AIO"
-APP_VERSION = "v7.17"
+APP_VERSION = "v7.18"
 REPO = "laocuumon1982-cpu/WIN-AIO-SHARE"                       # nơi phát hành bản mới (nút Cập nhật)
 EXE_NAME = "Win AIO by Duy Anh.exe"
 IS_WIN = os.name == "nt"
@@ -69,6 +72,8 @@ DEFAULT_CONFIG = {
     "admin_salt": "",
     "admin_hash": "",
     "window": {},
+    "shop_name": "Hoàng Phát 360",   # v7.18: tên cửa hàng in trên báo cáo bàn giao
+    "prefetch": True,                # v7.18: tải trước app kế tiếp trong lúc đang cài
 }
 
 GH_CIT = r"github:Cuongyd196/cit-voice-studio|win-x86_64\.exe$"
@@ -732,7 +737,55 @@ def dl_ua(url):
     return "WinAIO/" + APP_VERSION if "codeberg.org" in (url or "").lower() else DL_UA
 
 
-def resolve_github(src):
+_GH_MEM = {}
+GH_DB = None            # v7.18: Store gắn vào -> nhớ kết quả hỏi bản mới nhất trong SQLite (bảng gh_cache)
+GH_TTL = 45 * 60
+
+
+def resolve_github(src, fresh=False):
+    """v7.18: có bộ nhớ đệm 45 phút (bộ nhớ + SQLite) -> mở tool, cài nhiều máy liền nhau không tốn lượt hỏi GitHub (60 lượt / giờ).
+    API GitHub hết lượt -> tự đọc trang Releases (HTML) thay thế."""
+    if FAKE or src.lower().startswith("page:"):
+        return _resolve_github_api(src)
+    key, t = src.strip(), time.time()
+    hit = _GH_MEM.get(key)
+    if not hit and GH_DB is not None:
+        try:
+            with GH_DB.lock:
+                row = GH_DB.db.execute("SELECT url, tag, ts FROM gh_cache WHERE src=?", (key,)).fetchone()
+            if row:
+                hit = (row[0], row[1], row[2])
+        except Exception:                   # noqa: BLE001
+            hit = None
+    if hit and not fresh and t - hit[2] < GH_TTL:
+        return hit[0], hit[1]
+    try:
+        url, tag = _resolve_github_api(src)
+    except Exception as e:                  # noqa: BLE001
+        cb = key.lower().startswith("codeberg")
+        if not cb and ("60 lần" in str(e) or "rate" in str(e).lower() or isinstance(e, OSError)):
+            try:
+                url, tag = linkcheck.github_html(key)
+            except Exception:               # noqa: BLE001
+                if hit:                      # mất mạng / GitHub lỗi -> dùng kết quả cũ còn nhớ
+                    return hit[0], hit[1]
+                raise e from None
+        elif hit and not isinstance(e, RuntimeError):
+            return hit[0], hit[1]
+        else:
+            raise
+    _GH_MEM[key] = (url, tag, t)
+    if GH_DB is not None:
+        try:
+            with GH_DB.lock:
+                GH_DB.db.execute("INSERT OR REPLACE INTO gh_cache(src, url, tag, ts) VALUES(?,?,?,?)", (key, url, tag, t))
+                GH_DB.db.commit()
+        except Exception:                   # noqa: BLE001
+            pass
+    return url, tag
+
+
+def _resolve_github_api(src):
     """github:chủ/repo|mẫu-tên-file  ->  (link tải file mới nhất, tên bản). Link không bao giờ cũ vì luôn hỏi bản mới nhất."""
     if src.lower().startswith("page:"):
         return resolve_page(src)
@@ -1046,6 +1099,14 @@ def main_exe(dest, stem=""):
     return hit[0] if len(hit) == 1 else None
 
 
+LOCAL_TABLES_SQL = """
+            CREATE TABLE IF NOT EXISTS gh_cache(src TEXT PRIMARY KEY, url TEXT, tag TEXT, ts REAL);
+            CREATE TABLE IF NOT EXISTS dl_cache(src TEXT PRIMARY KEY, file TEXT, size INTEGER, args TEXT, ts REAL);
+            CREATE TABLE IF NOT EXISTS machines(hwid TEXT PRIMARY KEY, name TEXT, model TEXT, tag TEXT, first TEXT, last TEXT, visits INTEGER, note TEXT);
+            CREATE TABLE IF NOT EXISTS machine_log(id INTEGER PRIMARY KEY, hwid TEXT, ts TEXT, kind TEXT, text TEXT);"""
+LOCAL_TABLES = ("gh_cache", "dl_cache", "machines", "machine_log")      # v7.18: của riêng máy / USB này - không xuất, nhập cấu hình không ghi đè
+
+
 class Store:
     """Dữ liệu nằm trong bộ nhớ cho tới khi cần lưu (tải app, sửa nút, đổi cài đặt, sao lưu).
     Lúc đó mới tạo thư mục Data kế bên file exe -> chỉ chép 1 file exe đi là dùng được."""
@@ -1072,7 +1133,7 @@ class Store:
             CREATE TABLE IF NOT EXISTS history(id INTEGER PRIMARY KEY, ts TEXT, name TEXT, src TEXT,
                 status TEXT, detail TEXT);
             CREATE TABLE IF NOT EXISTS link_check(app_id INTEGER PRIMARY KEY, src TEXT, s TEXT, why TEXT, ts REAL);
-        """)
+        """ + LOCAL_TABLES_SQL)
         cols_ = [r[1] for r in self.db.execute("PRAGMA table_info(groups)")]
         if "col" not in cols_:
             self.db.execute("ALTER TABLE groups ADD COLUMN col INTEGER")     # dữ liệu bản cũ: thêm cột "col"
@@ -1086,6 +1147,8 @@ class Store:
         if not self.db.execute("SELECT COUNT(*) FROM groups").fetchone()[0]:
             self.load_defaults(persist=False)
         self._migrate()
+        global GH_DB
+        GH_DB = self
         if self.db.execute("SELECT 1 FROM groups WHERE col IS NULL").fetchone():
             self.auto_columns()
             self.commit(persist=False)
@@ -1912,6 +1975,8 @@ class Engine:
         self.seq = 0
         self.queue = []                    # id app đang chờ
         self.cur = None                    # {"id","name","phase","pct","done","total","speed"}
+        self.hwid_cur = ""                 # v7.18: HWID máy đang chạy tool (lịch sử máy)
+        self.pref = {}                     # v7.18: app tải trước {id: {prog, res, err, ev, src}}
         self.batch_n = 0
         self.batch_i = 0
         self.stop_flag = threading.Event()
@@ -1955,30 +2020,37 @@ class Engine:
         threading.Thread(target=self.winget_auto_update, daemon=True).start()
 
     def _bg_sysinfo(self):
-        try:
-            self.sysinfo = self._read_sysinfo()
-        except Exception as e:              # noqa: BLE001
-            self.sysinfo = {"err": str(e)[:300]}
+        """v7.18: phần nhanh hiện ngay, phần chậm (bản quyền, BitLocker, TPM, pin, SMART, driver) đọc song song rồi ghép vào."""
+        with self.lock:
+            self._si_gen = gen = getattr(self, "_si_gen", 0) + 1
+        slow, ev = {}, threading.Event()
 
-    FAKE_SYSINFO = {
-        "pc": {"name": "DUYANH-PC", "user": "DUYANH-PC\\duyanh", "maker": "Dell Inc.", "model": "OptiPlex 7090", "tag": "7XK2F93", "type": "Desktop"},
-        "os": {"name": "Windows 11 Pro", "ver": "24H2", "build": "26100.2314", "arch": "64-bit", "installed": "12/03/2025",
-               "boot": "19/11/2026 08:02", "license": "Đã kích hoạt", "bitlocker": "Tắt"},
-        "cpu": {"name": "Intel(R) Core(TM) i7-10700 CPU @ 2.90GHz", "cores": 8, "threads": 16, "mhz": 4800, "socket": "LGA1200"},
-        "ram": {"total": 32, "type": "DDR4", "speed": 2933, "slots": 4,
-                "sticks": [{"size": 16, "slot": "DIMM1", "maker": "Samsung"}, {"size": 16, "slot": "DIMM2", "maker": "Samsung"}]},
-        "gpu": [{"name": "NVIDIA GeForce RTX 3060", "vram": 12, "res": "2560×1440", "hz": 144, "driver": "32.0.15.6614"},
-                {"name": "Intel(R) UHD Graphics 630", "vram": 1, "res": "", "hz": 0, "driver": "31.0.101.2125"}],
-        "disks": [{"name": "Samsung SSD 980 PRO 1TB", "bus": "NVMe", "media": "SSD", "size": 1000, "health": "Tốt"},
-                  {"name": "WDC WD20EZBX-00AYRA0", "bus": "SATA", "media": "HDD", "size": 2000, "health": "Tốt"}],
-        "vols": [{"l": "C", "label": "Windows", "fs": "NTFS", "size": 476.3, "free": 120.5, "bl": ""},
-                 {"l": "D", "label": "Data", "fs": "NTFS", "size": 931.5, "free": 800.1, "bl": ""},
-                 {"l": "E", "label": "", "fs": "", "size": 1863.0, "free": 0, "bl": "locked"}],
-        "board": {"maker": "Dell Inc.", "product": "0K6CM1", "bios": "Dell Inc. 1.21.0", "bios_date": "12/03/2024",
-                  "mode": "UEFI", "secure": "Bật", "tpm": "2.0"},
-        "net": [{"name": "Ethernet", "desc": "Intel(R) Ethernet Connection (11) I219-LM", "ip": "192.168.1.25",
-                 "mac": "A4-BB-6D-12-34-56", "speed": "1 Gbps"}],
-    }
+        def run_slow():
+            try:
+                slow.update(self._read_sysinfo_slow())
+            except Exception as e:          # noqa: BLE001
+                slow["err"] = str(e)[:200]
+            ev.set()
+            with self.lock:
+                if gen == self._si_gen and isinstance(self.sysinfo, dict) and "pc" in self.sysinfo and not self.sysinfo.get("slow"):
+                    self.sysinfo = self._merge_slow(self.sysinfo, slow)
+        threading.Thread(target=run_slow, daemon=True).start()
+        try:
+            r = self._read_sysinfo()
+        except Exception as e:              # noqa: BLE001
+            r = {"err": str(e)[:300]}
+        with self.lock:
+            if gen != self._si_gen:
+                return
+            if ev.is_set() and isinstance(r, dict) and "pc" in r:
+                r = self._merge_slow(r, slow)
+            self.sysinfo = r
+        try:
+            self.machine_visit(r)
+        except Exception:                   # noqa: BLE001
+            pass
+
+    FAKE_SYSINFO = sysinfo_ps.FAKE_SYSINFO
 
     def _read_sysinfo(self):
         r = self._read_sysinfo0()
@@ -1998,65 +2070,99 @@ class Engine:
     def _read_sysinfo0(self):
         if not IS_WIN or FAKE:
             return json.loads(json.dumps(self.FAKE_SYSINFO))
-        script = r"""
-$ErrorActionPreference='SilentlyContinue'
-function Q($c,$ns='root\cimv2'){ try { @(Get-CimInstance -Namespace $ns -Query $c -ErrorAction Stop) } catch { @() } }
-function E($v,$m){ if($null -eq $v){ return '' }; $t=[string]$v; if($t -match '^\d+$'){ $r=$m[[int]$t]; if($r){ $r } else { '' } } else { $t } }
-function D($d){ if($d){ try { ([datetime]$d).ToString('dd/MM/yyyy') } catch { '' } } else { '' } }
-$cs=Q 'SELECT Manufacturer, Model, TotalPhysicalMemory FROM Win32_ComputerSystem' | Select-Object -First 1
-$os=Q 'SELECT Caption, BuildNumber, InstallDate, LastBootUpTime, OSArchitecture FROM Win32_OperatingSystem' | Select-Object -First 1
-$bios=Q 'SELECT SerialNumber, SMBIOSBIOSVersion, ReleaseDate, Manufacturer FROM Win32_BIOS' | Select-Object -First 1
-$bb=Q 'SELECT Manufacturer, Product FROM Win32_BaseBoard' | Select-Object -First 1
-$enc=Q 'SELECT ChassisTypes FROM Win32_SystemEnclosure' | Select-Object -First 1
-$ver=Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
-$wn=($os.Caption -replace '^Microsoft ','').Trim(); if([int]$ver.CurrentBuild -ge 22000){ $wn=$wn -replace 'Windows 10','Windows 11' }
-$tag=[string]$bios.SerialNumber; if($tag -match '^(to be filled.*|default string|system serial number|none|not applicable|o\.e\.m\.|0+)?$'){ $tag='' }
-$laptop=@(8,9,10,11,12,14,18,21,30,31,32)
-$type='Desktop'; foreach($c in @($enc.ChassisTypes)){ if($laptop -contains [int]$c){ $type='Laptop' } }
-$cpu=Q 'SELECT Name, NumberOfCores, NumberOfLogicalProcessors, MaxClockSpeed, SocketDesignation FROM Win32_Processor' | Select-Object -First 1
-$mem=Q 'SELECT Capacity, Speed, ConfiguredClockSpeed, SMBIOSMemoryType, Manufacturer, DeviceLocator FROM Win32_PhysicalMemory'
-$slots=(Q 'SELECT MemoryDevices FROM Win32_PhysicalMemoryArray' | Measure-Object MemoryDevices -Sum).Sum
-$types=@{26='DDR4';34='DDR5';24='DDR3';30='LPDDR4';35='LPDDR5';29='LPDDR3'}
-$sp=$mem | Select-Object -First 1; $spd= if($sp.ConfiguredClockSpeed){$sp.ConfiguredClockSpeed}else{$sp.Speed}
-$vram=@{}; Get-ChildItem 'HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}' | ForEach-Object {
-  $p=Get-ItemProperty $_.PSPath; if($p.DriverDesc -and $p.'HardwareInformation.qwMemorySize'){ $vram[$p.DriverDesc]=[double]$p.'HardwareInformation.qwMemorySize' } }
-$gpu=@(Q 'SELECT Name, AdapterRAM, CurrentHorizontalResolution, CurrentVerticalResolution, CurrentRefreshRate, DriverVersion FROM Win32_VideoController' |
-  Where-Object { $_.Name -notmatch 'Remote Display|Mirror|Basic Display' } | ForEach-Object {
-  $v= if($vram[$_.Name]){$vram[$_.Name]}else{[double]$_.AdapterRAM}
-  [ordered]@{ name=$_.Name; vram=[math]::Round($v/1GB,1); res=$(if($_.CurrentHorizontalResolution){"$($_.CurrentHorizontalResolution)×$($_.CurrentVerticalResolution)"}else{''}); hz=[int]$_.CurrentRefreshRate; driver=[string]$_.DriverVersion } })
-$bus=@{7='USB';11='SATA';17='NVMe';8='RAID';10='SAS';3='ATA';12='SD'}; $mt=@{3='HDD';4='SSD';5='SCM'}
-$hm=@{'0'='Tốt';'1'='Cảnh báo';'2'='Lỗi';'Healthy'='Tốt';'Warning'='Cảnh báo';'Unhealthy'='Lỗi'}
-$disks=@(Q 'SELECT FriendlyName, MediaType, BusType, Size, HealthStatus FROM MSFT_PhysicalDisk' 'root\Microsoft\Windows\Storage' | ForEach-Object {
-  $m=E $_.MediaType $mt; if($m -eq 'Unspecified'){ $m='' }
-  [ordered]@{ name=[string]$_.FriendlyName; bus=(E $_.BusType $bus); media=$m; size=[math]::Round($_.Size/1GB); health=[string]$hm[[string]$_.HealthStatus] } })
-$blv=@{}; try { Get-BitLockerVolume -ErrorAction Stop | ForEach-Object { $k=([string]$_.MountPoint).TrimEnd(':\\').ToUpper()
-  $blv[$k]= if([string]$_.LockStatus -eq 'Locked'){'locked'}elseif([string]$_.ProtectionStatus -eq 'On'){'on'}else{''} } } catch {}
-$vols=@(Get-Volume | Where-Object { $_.DriveLetter -and $_.Size -gt 0 -and $_.DriveType -in 'Fixed','Removable' } | Sort-Object DriveLetter | ForEach-Object {
-  [ordered]@{ l=[string]$_.DriveLetter; label=[string]$_.FileSystemLabel; fs=[string]$_.FileSystem; size=[math]::Round($_.Size/1GB,1); free=[math]::Round($_.SizeRemaining/1GB,1); bl=[string]$blv[[string]$_.DriveLetter] } })
-$bl='Không rõ'; try { $v=Get-BitLockerVolume -MountPoint 'C:' -ErrorAction Stop; $bl= if($v.ProtectionStatus -eq 'On'){'BẬT ('+$v.VolumeStatus+')'}else{'Tắt'} } catch {}
-$lic='Không rõ'; try { $l=Get-CimInstance SoftwareLicensingProduct -Filter "PartialProductKey IS NOT NULL AND ApplicationID='55c92734-d682-4d71-983e-d6ec3f16059f'" | Select-Object -First 1; $lic= if($l.LicenseStatus -eq 1){'Đã kích hoạt'}else{'Chưa kích hoạt'} } catch {}
-$sb='Không hỗ trợ'; try { $sb= if(Confirm-SecureBootUEFI -ErrorAction Stop){'Bật'}else{'Tắt'} } catch {}
-$tpm='Không có'; try { $t=Get-CimInstance -Namespace root\cimv2\Security\MicrosoftTpm -ClassName Win32_Tpm -ErrorAction Stop | Select-Object -First 1; if($t){ $tpm=([string]$t.SpecVersion -split ',')[0].Trim() } } catch {}
-$net=@(Get-NetAdapter -Physical | Where-Object Status -eq 'Up' | ForEach-Object {
-  $ip=(Get-NetIPAddress -InterfaceIndex $_.ifIndex -AddressFamily IPv4 | Where-Object { $_.IPAddress -notlike '169.254*' } | ForEach-Object IPAddress) -join ', '
-  [ordered]@{ name=$_.Name; desc=$_.InterfaceDescription; ip=$ip; mac=$_.MacAddress; speed=[string]$_.LinkSpeed } })
-[ordered]@{
- pc=[ordered]@{ name=$env:COMPUTERNAME; user="$env:USERDOMAIN\$env:USERNAME"; maker=[string]$cs.Manufacturer; model=[string]$cs.Model; tag=$tag; type=$type }
- os=[ordered]@{ name=$wn; ver=[string]$ver.DisplayVersion; build="$($ver.CurrentBuild).$($ver.UBR)"; arch=[string]$os.OSArchitecture; installed=(D $os.InstallDate);
-   boot=$(if($os.LastBootUpTime){([datetime]$os.LastBootUpTime).ToString('dd/MM/yyyy HH:mm')}else{''}); license=$lic; bitlocker=$bl }
- cpu=[ordered]@{ name=(($cpu.Name -replace '\s+',' ').Trim()); cores=[int]$cpu.NumberOfCores; threads=[int]$cpu.NumberOfLogicalProcessors; mhz=[int]$cpu.MaxClockSpeed; socket=[string]$cpu.SocketDesignation }
- ram=[ordered]@{ total=[math]::Round(($mem | Measure-Object Capacity -Sum).Sum/1GB); type=[string]$types[[int]$sp.SMBIOSMemoryType]; speed=[int]$spd; slots=[int]$slots;
-   sticks=@($mem | ForEach-Object { [ordered]@{ size=[math]::Round($_.Capacity/1GB); slot=[string]$_.DeviceLocator; maker=([string]$_.Manufacturer).Trim() } }) }
- gpu=$gpu; disks=$disks; vols=$vols
- board=[ordered]@{ maker=[string]$bb.Manufacturer; product=[string]$bb.Product; bios=("$($bios.Manufacturer) $($bios.SMBIOSBIOSVersion)").Trim(); bios_date=(D $bios.ReleaseDate);
-   mode=$(if($env:firmware_type){$env:firmware_type}else{''}); secure=$sb; tpm=$tpm }
- net=$net } | ConvertTo-Json -Depth 5 -Compress
-"""
-        code, out = ps(script, timeout=150)
+        script = sysinfo_ps.FAST_PS
+        code, out = ps(script, timeout=120)
         try:
             return json.loads(out[out.index("{"):])
         except Exception:                   # noqa: BLE001
             return {"err": out[:300] or f"mã {code}"}
+
+    # ---- v7.18: lịch sử máy theo HWID (máy khách quay lại biết đã làm gì lần trước)
+    def machine_visit(self, r):
+        h = ((r or {}).get("pc") or {}).get("hwid") or {}
+        hid = h.get("id") if isinstance(h, dict) else ""
+        if not hid:
+            return
+        pc, st = r["pc"], self.st
+        today, ts = dt.datetime.now().strftime("%d/%m/%Y"), now()
+        first_time = self.hwid_cur != hid
+        self.hwid_cur = hid
+        with st.lock:
+            row = st.db.execute("SELECT last, visits FROM machines WHERE hwid=?", (hid,)).fetchone()
+            model = " ".join(x for x in (pc.get("maker"), pc.get("model")) if x)
+            if not row:
+                st.db.execute("INSERT INTO machines(hwid, name, model, tag, first, last, visits, note) VALUES(?,?,?,?,?,?,1,'')",
+                              (hid, pc.get("name", ""), model, pc.get("tag", ""), ts, ts))
+                st.db.execute("INSERT INTO machine_log(hwid, ts, kind, text) VALUES(?,?,?,?)", (hid, ts, "visit", "Lần đầu mở Win AIO trên máy này"))
+            else:
+                newday = not str(row[0] or "").startswith(today)
+                st.db.execute("UPDATE machines SET name=?, model=?, tag=?, last=?, visits=visits+? WHERE hwid=?",
+                              (pc.get("name", ""), model, pc.get("tag", ""), ts, 1 if newday else 0, hid))
+                if newday and first_time:
+                    st.db.execute("INSERT INTO machine_log(hwid, ts, kind, text) VALUES(?,?,?,?)",
+                                  (hid, ts, "visit", f"Mở Win AIO · {r.get('os', {}).get('name', '')} build {r.get('os', {}).get('build', '')}"))
+            st.db.commit()
+
+    def machine_log(self, kind, text):
+        if not self.hwid_cur:
+            return
+        with self.st.lock:
+            self.st.db.execute("INSERT INTO machine_log(hwid, ts, kind, text) VALUES(?,?,?,?)", (self.hwid_cur, now(), kind, str(text)[:500]))
+            self.st.db.commit()
+
+    # ---- v7.18: phần đọc chậm (bản quyền, BitLocker, Secure Boot, TPM, key BIOS, pin, SMART, driver thiếu) chạy song song, xong thì ghép vào
+    SLOW_PS = sysinfo_ps.SLOW_PS
+    FAKE_SLOW = sysinfo_ps.FAKE_SLOW
+
+    def _read_sysinfo_slow(self):
+        if not IS_WIN or FAKE:
+            time.sleep(2.5)
+            return json.loads(json.dumps(self.FAKE_SLOW))
+        code, out = ps(self.SLOW_PS, timeout=180)
+        try:
+            return json.loads(out[out.index("{"):])
+        except Exception:                   # noqa: BLE001
+            return {"err": out[:300] or f"mã {code}"}
+
+    OEM_ED = {"core": "Home", "coresinglelanguage": "Home Single Language", "corecountryspecific": "Home China", "professional": "Pro",
+              "professionaleducation": "Pro Education", "professionalworkstation": "Pro for Workstations", "education": "Education",
+              "enterprise": "Enterprise", "coren": "Home N", "professionaln": "Pro N"}
+
+    @classmethod
+    def oem_edition(cls, desc):
+        """'[4.0] CoreSingleLanguage OEM:DM' -> 'Home Single Language' (bản Windows key gắn trong BIOS máy)."""
+        m = re.search(r"\]\s*([A-Za-z]+)", desc or "")
+        return cls.OEM_ED.get(m.group(1).lower(), m.group(1)) if m else ""
+
+    @staticmethod
+    def _merge_slow(r, sl):
+        r = json.loads(json.dumps(r))            # bản mới -> giao diện tự vẽ lại
+        if sl.get("err"):
+            for k in ("license", "bitlocker"):
+                r.setdefault("os", {})[k] = "Không rõ"
+            r.setdefault("board", {}).update(secure="Không rõ", tpm="Không rõ")
+            return r
+        os_, bd = r.setdefault("os", {}), r.setdefault("board", {})
+        os_.update(license=sl.get("license", "Không rõ"), bitlocker=sl.get("bitlocker", "Không rõ"))
+        bd.update(secure=sl.get("secure", "Không rõ"), tpm=sl.get("tpm", "Không có"))
+        blv = {str(k).upper(): v for k, v in (sl.get("blv") or {}).items()}
+        for v in r.get("vols") or []:
+            v["bl"] = blv.get(str(v.get("l", "")).upper(), "")
+        oem = sl.get("oem") or {}
+        if oem.get("desc") or oem.get("key"):
+            os_["oem"] = dict(oem, edition=Engine.oem_edition(oem.get("desc")))
+        if sl.get("battery"):
+            b = sl["battery"]
+            if b.get("design") and b.get("full"):
+                b["health"] = max(0, min(100, round(b["full"] * 100 / b["design"])))
+            r["battery"] = b
+        sm = {x.get("name"): x for x in sl.get("smart") or [] if isinstance(x, dict)}
+        for d in r.get("disks") or []:
+            if d.get("name") in sm:
+                d["smart"] = sm[d["name"]]
+        r["drivers"] = [x for x in sl.get("drivers") or [] if isinstance(x, dict) and x.get("code") != 22]   # 22 = thiết bị bị tắt
+        r["slow"] = True
+        return r
 
     # ---- đồng hồ CPU / RAM / thời gian chạy (đọc trực tiếp, rất nhẹ)
     _cpu_prev = None
@@ -2363,7 +2469,10 @@ Remove-Item $d -Recurse -Force; 'OK'
             self.log(f"{'✔' if status in ('ok', 'web') else '✖'} {a['name']}: {label}{(' - ' + detail) if detail else ''}",
                      "ok" if status in ("ok", "web") else "err")
             self.st.add_history(a["name"], a["src"], label, detail)
+            if status in ("ok", "web") and self.hwid_cur:
+                self.machine_log("install", a["name"])
         self.cur = None
+        self.pref.clear()
         self.log("Hàng đợi đã xong." if not self.stop_flag.is_set() else "Đã dừng hàng đợi.")
 
     def _install(self, a):
@@ -2391,11 +2500,22 @@ Remove-Item $d -Recurse -Force; 'OK'
             return "ok", "đã mở PowerShell"
         if kind == "winget":
             pkg = src.split(":", 1)[1].strip()
+            self._prefetch_next()
+            off = None if self.checks.get("net") is not False else self.cache_get(src)
+            if off:                                  # v7.18: không có mạng -> cài từ bộ cài winget đã tải sẵn
+                self.log("📦 Không có mạng - cài bằng bộ cài đã tải sẵn: " + off[0].name)
+                return self._run_file(off[0], off[1] or args)
             r = self._winget(pkg, args)
+            if r[0] == "err" and self.checks.get("net") is not True:
+                off = self.cache_get(src)
+                if off:
+                    self.log("📦 winget lỗi - cài bằng bộ cài đã tải sẵn: " + off[0].name)
+                    return self._run_file(off[0], off[1] or args)
             if r[0] == "ok" and wg_source(pkg) == "msstore":     # bản TEST v6.2: app Microsoft Store không để lại file cài
                 self._store_app_after(a.get("name", ""), pkg)
             return r
         if kind == "cmd":
+            self._prefetch_next()
             stop = self._est_start(30.0, "Đang chạy lệnh")
             code, out = run_hidden(src.split(":", 1)[1].strip(), shell=True, timeout=3600)
             stop.set()
@@ -2407,17 +2527,17 @@ Remove-Item $d -Recurse -Force; 'OK'
                 p = BASE / p                 # đường dẫn tương đối theo thư mục tool (dùng được trên USB)
             if not p.exists() and not FAKE:
                 return "err", f"Không thấy file: {p}"
+            self._prefetch_next()
             return self._run_file(p, args)
-        if kind == "github":
-            self.cur.update(phase="Hỏi bản mới nhất", pct=-1)
-            src, tag = resolve_github(src)
-            self.log(f"Bản mới nhất {tag} → {src.rsplit('/', 1)[-1]}", "dim")
-        # web
-        path = self._download(src)
+        # web / github (v7.18: dùng bản đã tải trước nếu có, không có mạng thì dùng bộ cài tải sẵn)
+        took, path = self._take_prefetch((self.cur or {}).get("id"), src)
+        if not took:
+            path = self._fetch(src, self.cur)
         if path == "web":
             return "web", ""
         if path is None:
             return "stop", ""
+        self._prefetch_next()
         return self._run_file(path, args)
 
     # ---- % cài đặt: trình cài của hãng không báo tiến độ -> ước tính theo thời gian (tiến dần tới 95%, xong mới 100%)
@@ -2600,8 +2720,9 @@ Remove-Item $d -Recurse -Force; 'OK'
         d.mkdir(parents=True, exist_ok=True)
         return d
 
-    def _download(self, url):
-        self.cur.update(phase="Đang kết nối", pct=0)
+    def _download(self, url, prog=None):
+        prog = self.cur if prog is None else prog
+        prog.update(phase="Đang kết nối", pct=0)
         if FAKE:
             self.dl_dir()
             total = 40 * 1024 * 1024
@@ -2609,71 +2730,123 @@ Remove-Item $d -Recurse -Force; 'OK'
                 if self.stop_flag.is_set():
                     return None
                 time.sleep(0.08)
-                self.cur.update(phase="Đang tải", done=i * 1024 * 1024, total=total, pct=i * 100 // 40, dl=i * 100 // 40, speed="12.5 MB/s")
+                prog.update(phase="Đang tải", done=i * 1024 * 1024, total=total, pct=i * 100 // 40, dl=i * 100 // 40, speed="12.5 MB/s")
             if "bluestacks" in url or url.endswith("/"):
                 self.log(f"Link là trang web, đã mở bằng trình duyệt: {url}")
                 return "web"
             return Path("setup.exe")
-        import requests
-        url = self._gdrive_direct(url)
-        s = requests.Session()
-        s.headers["User-Agent"] = dl_ua(url)
-        r = s.get(url, stream=True, timeout=30, allow_redirects=True)
-        ctype = r.headers.get("Content-Type", "")
-        if "text/html" in ctype:
-            html = r.text
-            # Google Drive: trang cảnh báo file lớn -> lấy form tải thật
-            form = re.search(r'<form[^>]+action="([^"]+)"', html)
-            if form and "drive" in r.url:
-                params = dict(re.findall(r'name="([^"]+)"\s+value="([^"]*)"', html))
-                r = s.get(form.group(1).replace("&amp;", "&"), params=params, stream=True, timeout=30)
-                ctype = r.headers.get("Content-Type", "")
-            elif "mediafire.com" in r.url:              # MediaFire: lấy link nút Download trong trang
-                real = self._mediafire_direct(html)
-                if real:
-                    r = s.get(real, stream=True, timeout=30, allow_redirects=True, headers={"Referer": url})
-                    ctype = r.headers.get("Content-Type", "")
-            if "text/html" in ctype:
-                os.startfile(r.url if IS_WIN else url)       # noqa: S606
-                self.log(f"Link là trang web (không phải file), đã mở bằng trình duyệt: {url}")
-                return "web"
-        r.raise_for_status()
-        name = ""
-        cd = r.headers.get("Content-Disposition", "")
-        m = re.search(r"filename\*=UTF-8''([^;]+)", cd) or re.search(r'filename="?([^";]+)"?', cd)
-        if m:
-            name = unquote(m.group(1))
-        if not name:
-            name = unquote(Path(urlparse(r.url).path).name) or "setup.exe"
-        name = re.sub(r'[\\/:*?"<>|]', "_", name)
-        if "." not in name:
-            name += ".exe"
-        out = self.dl_dir() / name
-        total = int(r.headers.get("Content-Length") or 0)
-        if out.exists() and total and out.stat().st_size == total and self.st.cfg.get("keep_installer", True):
-            self.cur.update(dl=100, pct=100, done=total, total=total)
-            self.log(f"Dùng lại file đã tải: {out.name}")
-            return out
-        part = out.with_suffix(out.suffix + ".part")
-        done, t0, last = 0, time.time(), 0
-        self.cur.update(phase="Đang tải", total=total, dl=0 if total else -1)
-        with open(part, "wb") as f:
-            for chunk in r.iter_content(256 * 1024):
-                if self.stop_flag.is_set():
-                    f.close()
-                    part.unlink(missing_ok=True)
-                    return None
-                f.write(chunk)
-                done += len(chunk)
-                if time.time() - last > 0.25:
-                    last = time.time()
-                    sp = done / max(0.1, last - t0)
-                    pc = int(done * 100 / total) if total else -1
-                    self.cur.update(done=done, pct=pc, dl=pc, speed=human(sp) + "/s")
-        os.replace(part, out)
-        self.cur.update(done=done, pct=100, dl=100)
-        self.log(f"Đã tải {out.name} ({human(done)})")
-        return out
+        return self._dl_real(url, prog)
+
+    def _dl_real(self, url, prog):
+        """v7.18: bộ tải dl.py - nhiều luồng, tải tiếp, tự thử lại, kiểm tra đủ dung lượng."""
+        d = dl.Downloader(prog, self.stop_flag, self.log, APP_VERSION)
+        try:
+            r = d.fetch(url, self.dl_dir(), keep=self.st.cfg.get("keep_installer", True))
+        except dl.Stopped:
+            return None
+        if isinstance(r, tuple):                 # link là trang web (không phải file)
+            os.startfile(r[1] if IS_WIN else url)    # noqa: S606
+            self.log(f"Link là trang web (không phải file), đã mở bằng trình duyệt: {url}")
+            return "web"
+        return r
+
+    # ---- v7.18: bộ cài tải sẵn (dl_cache) - cài được khi không có mạng
+    def cache_put(self, src, path, args=""):
+        try:
+            with self.st.lock:
+                self.st.db.execute("INSERT OR REPLACE INTO dl_cache(src, file, size, args, ts) VALUES(?,?,?,?,?)",
+                                   (src.strip(), str(path), Path(path).stat().st_size if Path(path).exists() else 0, args or "", time.time()))
+                self.st.db.commit()
+        except Exception:                   # noqa: BLE001
+            pass
+
+    def cache_get(self, src):
+        """(Path, args) nếu nút đã có bộ cài tải sẵn còn nguyên trên ổ."""
+        try:
+            with self.st.lock:
+                r = self.st.db.execute("SELECT file, size, args FROM dl_cache WHERE src=?", (src.strip(),)).fetchone()
+        except Exception:                   # noqa: BLE001
+            return None
+        if not r:
+            return None
+        p = Path(r[0])
+        if not p.is_absolute():
+            p = BASE / p
+        if FAKE or (p.exists() and (not r[1] or p.stat().st_size == r[1])):
+            return p, r[2] or ""
+        return None
+
+    def _fetch(self, src, prog):
+        """Nút web / github: hỏi bản mới nhất + tải. Lỗi mạng -> dùng bộ cài tải sẵn (nếu có)."""
+        kind = src_kind(src)
+        if self.checks.get("net") is False:
+            c = self.cache_get(src)
+            if c:
+                self.log("📦 Không có mạng - cài bằng bộ cài đã tải sẵn: " + c[0].name)
+                return c[0]
+        try:
+            url = src
+            if kind == "github":
+                prog.update(phase="Hỏi bản mới nhất", pct=-1)
+                url, tag = resolve_github(src)
+                self.log(f"Bản mới nhất {tag} → {url.rsplit('/', 1)[-1]}", "dim")
+            path = self._download(url, prog)
+        except dl.QuotaError:
+            c = self.cache_get(src)
+            if c:
+                self.log("📦 Google Drive hết lượt tải - cài bằng bộ cài đã tải sẵn: " + c[0].name)
+                return c[0]
+            raise
+        except Exception as e:              # noqa: BLE001
+            c = self.cache_get(src)
+            if c and (dl._net_err(e) or "GitHub" in str(e)):
+                self.log(f"📦 Không tải được ({nice_err(e)}) - cài bằng bộ cài đã tải sẵn: {c[0].name}")
+                return c[0]
+            raise
+        if isinstance(path, Path) and not FAKE:
+            self.cache_put(src, path)
+        return path
+
+    def _prefetch_next(self):
+        """v7.18: trong lúc cài app này thì tải trước app kế tiếp trong hàng đợi (tải trước đúng 1 app)."""
+        if not self.st.cfg.get("prefetch", True) or self.stop_flag.is_set():
+            return
+        with self.lock:
+            nxt = self.queue[0] if self.queue else None
+            if nxt is None or nxt in self.pref:
+                return
+            a = self.st.app(nxt)
+            if not a:
+                return
+            src = fix_src(a["src"]).strip()
+            if src_kind(src) not in ("web", "github"):
+                return
+            p = {"prog": {"phase": "Tải trước", "pct": 0, "done": 0, "total": 0, "speed": "", "dl": 0}, "res": None, "err": None,
+                 "ev": threading.Event(), "src": src}
+            self.pref[nxt] = p
+
+        def run():
+            try:
+                p["res"] = self._fetch(src, p["prog"])
+            except Exception as e:          # noqa: BLE001
+                p["err"] = e
+            finally:
+                p["ev"].set()
+        threading.Thread(target=run, daemon=True).start()
+        self.log(f"   ⏬ Tải trước {a['name']} trong lúc đang cài", "dim")
+
+    def _take_prefetch(self, aid, src):
+        p = self.pref.pop(aid, None)
+        if not p or p["src"] != src:
+            return False, None
+        if not p["ev"].is_set():
+            self.log("   Đang tải trước - tải tiếp...", "dim")
+        while not p["ev"].wait(0.25):
+            self.cur.update({k: v for k, v in p["prog"].items() if k in ("phase", "pct", "done", "total", "speed", "dl")})
+        self.cur.update({k: v for k, v in p["prog"].items() if k in ("phase", "pct", "done", "total", "speed", "dl")})
+        if p["err"]:
+            raise p["err"]
+        return True, p["res"]
 
     @staticmethod
     def _unarchive(p, dest, pw=""):
@@ -4340,7 +4513,8 @@ class Api:
         if e.sysinfo is not self._si_obj:              # giữ tham chiếu -> so "is" chắc chắn, không nhầm khi đọc lại
             self._si_obj, self._si_n = e.sysinfo, self._si_n + 1
         siv = self._si_n
-        return {"logs": logs, "cur": e.cur, "queue": q, "batch": [e.batch_i, e.batch_n], "results": e.results,
+        pref = {str(k): (v["prog"].get("pct", 0) if not v["ev"].is_set() else 100) for k, v in list(e.pref.items())}
+        return {"logs": logs, "cur": e.cur, "queue": q, "pref": pref, "batch": [e.batch_i, e.batch_n], "results": e.results,
                 "checks": e.checks, "winget": e.winget, "admin": self._admin, "full": self._full(), "busy_tool": e.busy_tool, "si": siv,
                 "sysinfo": None if (si is not None and si == siv) else e.sysinfo,
                 "done_today": done_today, "running": bool(e.worker and e.worker.is_alive()),
@@ -4355,7 +4529,7 @@ class Api:
         self._need_admin()
         c = self._s.cfg
         return {"download_dir": c.get("download_dir"), "keep_installer": c.get("keep_installer", True),
-                "winget_auto": c.get("winget_auto", True), "link_auto": c.get("link_auto", True), "link_last": c.get("link_last") or 0, "winget": self._e.winget, "data_dir": str(DATA), "dl_path": str(self._e.dl_path()), "on_disk": self._s.on_disk}
+                "winget_auto": c.get("winget_auto", True), "link_auto": c.get("link_auto", True), "link_last": c.get("link_last") or 0, "shop_name": c.get("shop_name") or "Hoàng Phát 360", "prefetch": c.get("prefetch", True), "winget": self._e.winget, "data_dir": str(DATA), "dl_path": str(self._e.dl_path()), "on_disk": self._s.on_disk}
 
     # ---- đăng nhập khi mở tool (v5.7)
     def login_info(self):
@@ -4401,7 +4575,7 @@ class Api:
 
     def save_settings(self, d):
         self._need_admin()
-        for k in ("download_dir", "keep_installer", "winget_auto", "link_auto"):
+        for k in ("download_dir", "keep_installer", "winget_auto", "link_auto", "shop_name", "prefetch"):
             if k in d:
                 self._s.cfg[k] = d[k]
         self._s.save_config()
@@ -4938,6 +5112,25 @@ class Api:
     def disks(self, force=False):
         return self._e.power.disks(bool(force))
 
+    def disk_sig(self):
+        """v7.18: dấu vân tay ổ đĩa (ký tự ổ + loại ổ + số ổ vật lý) - đọc trực tiếp bằng Windows API, không chạy PowerShell."""
+        if FAKE or not IS_WIN:
+            return "fake"
+        k = ctypes.windll.kernel32
+        mask = k.GetLogicalDrives()
+        sig = [str(mask)]
+        for i in range(26):
+            if mask >> i & 1:
+                root = chr(65 + i) + ":\\"
+                sig.append(root[0] + str(k.GetDriveTypeW(root)))
+        k.CreateFileW.restype = ctypes.c_void_p
+        for n in range(24):
+            h = k.CreateFileW(f"\\\\.\\PhysicalDrive{n}", 0, 3, None, 3, 0, None)
+            if h not in (None, ctypes.c_void_p(-1).value):
+                k.CloseHandle(ctypes.c_void_p(h))
+                sig.append(f"P{n}")
+        return ",".join(sig)
+
     def disk_safe(self, n):
         return self._e.power.safe_remove(n)
 
@@ -5006,7 +5199,7 @@ class Api:
     M_JOB = {"uninstall_run", "appx_remove", "clean_scan", "clean_run", "folder_sizes", "capcut_clean", "metadata_strip", "backup_user",
              "restore_user", "zalo_backup", "zalo_restore", "browser_backup", "browser_restore", "sha256_file", "iso_download", "wg_upgrades", "wg_upgrade",
              "fix_sfc", "fix_dism", "fix_wu", "fix_store", "fix_printer", "fix_all", "win11_tidy", "font_install", "apps_export",
-             "apps_import", "apps_check_update", "links_check", "drv_wu_scan", "drv_wu_install", "bench_disk", "bench_cpu", "ventoy_install", "ventoy_copy", "preset_run",
+             "apps_import", "apps_check_update", "links_check", "apps_predownload", "drv_wu_scan", "drv_wu_install", "bench_disk", "bench_cpu", "ventoy_install", "ventoy_copy", "preset_run",
              "mac_list", "mac_download", "ios_download", "irst_get", "wifi_get", "embed_install", "rufus_run", "tools3u_run", "itunes_run", "avl_run", "winpeavl_run", "anhdv_run", "ciso_editions", "ciso_build", "ciso_get_iso", "tk_take", "tk_reset", "tk_delete", "llm_scan", "ollama_install", "ollama_pull", "macoffice_dl", "macusb_get",
              "lic_key", "lic_cid", "crack_clear", "win_clear_key", "to_volume", "off_remove", "off_tune"}
 
@@ -5032,6 +5225,8 @@ class Api:
             return mgr.job_start(label, self._apps_check_update, *args)
         if name == "links_check":
             return mgr.job_start(label, self._links_check, *args)
+        if name == "apps_predownload":
+            return mgr.job_start(label, self._predownload, *args)
         if name == "ciso_build":
             return mgr.job_start(label, self._ciso_build, *args)
         if name in ("tk_take", "tk_reset", "tk_delete", "llm_scan", "ollama_install", "ollama_pull"):
@@ -5127,6 +5322,150 @@ class Api:
         return {"ts": self._s.cfg.get("link_last") or 0, "auto": self._s.cfg.get("link_auto", True),
                 "res": {str(r[0]): {"s": r[1], "why": r[2]} for r in rows if r[1] in ("bad", "warn")}}
 
+    # ---- v7.18: lịch sử máy (HWID) + báo cáo bàn giao
+    def machine_info(self):
+        e = self._e
+        hid = e.hwid_cur
+        if not hid:
+            return {"hwid": ""}
+        with self._s.lock:
+            m = self._s.db.execute("SELECT * FROM machines WHERE hwid=?", (hid,)).fetchone()
+            log = self._s.db.execute("SELECT ts, kind, text FROM machine_log WHERE hwid=? ORDER BY id DESC LIMIT 400", (hid,)).fetchall()
+        return {"hwid": hid, **(dict(m) if m else {}), "log": [list(x) for x in log]}
+
+    def machine_note(self, text):
+        hid = self._e.hwid_cur
+        if not hid:
+            return False
+        with self._s.lock:
+            self._s.db.execute("UPDATE machines SET note=? WHERE hwid=?", (str(text or "")[:4000], hid))
+            self._s.commit()
+        return True
+
+    def report_make(self, note="", pdf=True):
+        si = self._e.sysinfo
+        if not isinstance(si, dict) or "pc" not in si:
+            raise RuntimeError("Chưa đọc xong thông tin máy - đợi vài giây rồi bấm lại")
+        today = dt.datetime.now().strftime("%d/%m/%Y")
+        with self._s.lock:
+            rows = self._s.db.execute("SELECT ts, name FROM history WHERE ts LIKE ? AND status IN ('Xong','Đã mở trang web') ORDER BY id",
+                                      (today + "%",)).fetchall()
+            mv = self._s.db.execute("SELECT visits FROM machines WHERE hwid=?", (self._e.hwid_cur,)).fetchone() if self._e.hwid_cur else None
+        seen, inst = set(), []
+        for ts, name in rows:
+            if name not in seen and "Thiết lập Windows" not in name:
+                seen.add(name)
+                inst.append((str(ts)[11:16], name))
+        html_ = report.build(si, self._s.cfg.get("shop_name") or "Hoàng Phát 360", note, inst, self._e.hwid_cur, mv[0] if mv else 0)
+        self._s.ensure_disk()
+        d = DATA / "BaoCao"
+        d.mkdir(parents=True, exist_ok=True)
+        nm = re.sub(r"[^\w.-]+", "_", (si.get("pc") or {}).get("name") or "May") + f"_{dt.datetime.now():%Y%m%d_%H%M}"
+        hf = d / f"BanGiao_{nm}.html"
+        hf.write_text(html_, encoding="utf-8")
+        out = hf
+        if pdf and IS_WIN and not FAKE:
+            pf = hf.with_suffix(".pdf")
+            if report.to_pdf(hf, pf):
+                out = pf
+        self._e.machine_log("report", "Tạo báo cáo bàn giao" + (f": {note[:80]}" if note else ""))
+        if not FAKE:
+            open_target(str(out))
+        self._e.log(f"🧾 Đã tạo báo cáo bàn giao: {out}")
+        return {"path": str(out), "pdf": out.suffix == ".pdf", "n": len(inst), "html": html_ if FAKE else ""}
+
+    def ciso_oem(self):
+        """Bản Windows của key gắn trong BIOS máy này (để Custom ISO chọn đúng bản)."""
+        si = self._e.sysinfo or {}
+        oem = (si.get("os") or {}).get("oem")
+        if oem is None and not si.get("slow"):
+            sl = self._e._read_sysinfo_slow()
+            o = sl.get("oem") or {}
+            oem = dict(o, edition=Engine.oem_edition(o.get("desc"))) if o.get("desc") else {}
+        return oem or {}
+
+    # ---- v7.18: tải sẵn bộ cài (cài được khi không có mạng)
+    def dl_cached(self):
+        """id các nút đã có bộ cài tải sẵn còn trên ổ -> hiện nhãn 📦."""
+        with self._s.lock:
+            rows = self._s.db.execute("SELECT a.id, a.src FROM apps a JOIN dl_cache c ON c.src=a.src").fetchall()
+        return [r[0] for r in rows if self._e.cache_get(r[1])]
+
+    def _predownload(self, j, ids):
+        e = self._e
+        apps = [a for a in (self._s.app(int(i)) for i in ids or []) if a]
+        if not apps:
+            raise RuntimeError("Chưa chọn phần mềm nào (tích ô vuông trước tên nút)")
+        stop = threading.Event()
+        def watch():
+            while not (j["stop"] or j["done"]):
+                time.sleep(0.3)
+            stop.set()
+        threading.Thread(target=watch, daemon=True).start()
+        off = e.dl_dir() / "Offline"
+        off.mkdir(parents=True, exist_ok=True)
+        ok, skip, have, tot = [], [], [], 0
+        for n, a in enumerate(apps, 1):
+            if j["stop"]:
+                break
+            src, kind = fix_src(a["src"]).strip(), src_kind(fix_src(a["src"]))
+            base = int((n - 1) * 100 / len(apps))
+            j["pct"], j["text"] = base, f"{n}/{len(apps)} · {a['name']}..."
+            c = e.cache_get(src)
+            if c:
+                have.append(a["name"])
+                continue
+            try:
+                if FAKE:
+                    time.sleep(0.4)
+                    if kind in ("web", "github") or (kind == "winget" and wg_source(src[7:]) == "winget"):
+                        e.cache_put(src, Path("setup.exe"))
+                        with self._s.lock:
+                            self._s.db.execute("UPDATE dl_cache SET size=0 WHERE src=?", (src,))
+                        ok.append(a["name"])
+                    else:
+                        skip.append(f"{a['name']} (cài qua mạng)")
+                    continue
+                if kind == "winget" and wg_source(src[7:].strip()) == "winget":
+                    f, args = self._wg_offline(src[7:].strip(), off)
+                    if f is None:
+                        skip.append(f"{a['name']} ({args})")
+                        continue
+                    e.cache_put(src, f, args)
+                elif kind in ("web", "github"):
+                    url = src
+                    if kind == "github":
+                        url, _tag = resolve_github(src)
+                    prog = {}
+
+                    def mirror(prog=prog, base=base, name=a["name"], nn=n):
+                        while not prog.get("_end"):
+                            if prog.get("pct", -1) >= 0:
+                                j["pct"] = base + int(prog["pct"] / len(apps))
+                                j["text"] = f"{nn}/{len(apps)} · {name}: {prog.get('pct')}% · {prog.get('speed', '')}"
+                            time.sleep(0.4)
+                    threading.Thread(target=mirror, daemon=True).start()
+                    try:
+                        f = dl.Downloader(prog, stop, e.log, APP_VERSION).fetch(url, e.dl_dir())
+                    finally:
+                        prog["_end"] = True
+                    if isinstance(f, tuple):
+                        skip.append(f"{a['name']} (link là trang web)")
+                        continue
+                    e.cache_put(src, f)
+                else:
+                    skip.append(f"{a['name']} (" + ("app Microsoft Store - cài qua mạng" if kind == "winget" else "không cần tải") + ")")
+                    continue
+                tot += Path(f).stat().st_size
+                ok.append(a["name"])
+            except dl.Stopped:
+                break
+            except Exception as ex:         # noqa: BLE001
+                skip.append(f"{a['name']} ({nice_err(ex)[:90]})")
+        txt = f"Đã tải sẵn {len(ok)} bộ cài ({human(tot)})" + (f" · {len(have)} nút đã có sẵn từ trước" if have else "") + \
+            (f" · {len(skip)} nút không tải sẵn được" if skip else "") + ". Không có mạng tool tự cài bằng các bộ cài này (nhãn 📦)."
+        return {"text": txt, "errs": skip, "ids": self.dl_cached()}
+
     def _links_auto(self):
         time.sleep(120)                      # để tool mở xong, winget tự cập nhật xong rồi mới chạy
         c = self._s.cfg
@@ -5155,7 +5494,7 @@ class Api:
                 self._s.db.commit()
                 self._s.db.backup(disk)
                 cfg = {k: v for k, v in self._s.cfg.items() if k != "window"}
-            for t in ("history", "link_check"):          # nhật ký cài đặt + kết quả kiểm tra link là của riêng máy này
+            for t in ("history", "link_check") + LOCAL_TABLES:          # nhật ký cài đặt + kết quả kiểm tra link là của riêng máy này
                 disk.execute(f"DELETE FROM {t}") if disk.execute("SELECT 1 FROM sqlite_master WHERE name=?", (t,)).fetchone() else None
             disk.commit()
             disk.execute("VACUUM")
@@ -5219,6 +5558,7 @@ class Api:
                     b.close()
                     save_json(bk / "config.json", st.cfg)
                     hist = st.db.execute("SELECT ts, name, src, status, detail FROM history ORDER BY id").fetchall()
+                    loc = {t: [tuple(r) for r in st.db.execute(f"SELECT * FROM {t}").fetchall()] for t in LOCAL_TABLES}
                     keep = {k: st.cfg[k] for k in self.CFG_LOCAL if k in st.cfg}
                     scale = dict(st.cfg.get("ui_scale") or {})
                     src.backup(st.db)                       # thay toàn bộ dữ liệu
@@ -5231,6 +5571,11 @@ class Api:
                     st.db.execute("DELETE FROM history")
                     st.db.executemany("INSERT INTO history(ts, name, src, status, detail) VALUES(?,?,?,?,?)", [tuple(h) for h in hist])
                     st.db.execute("DELETE FROM link_check")
+                    st.db.executescript(LOCAL_TABLES_SQL)
+                    for t, rows in loc.items():
+                        st.db.execute(f"DELETE FROM {t}")
+                        if rows:
+                            st.db.executemany(f"INSERT INTO {t} VALUES({','.join('?' * len(rows[0]))})", rows)
                     new = dict(DEFAULT_CONFIG)
                     new.update({k: v for k, v in cfg.items() if k not in self.CFG_LOCAL})
                     new.update(keep)
@@ -5255,7 +5600,7 @@ class Api:
 
     def refresh_sysinfo(self):
         self._e.sysinfo = None
-        threading.Thread(target=lambda: setattr(self._e, "sysinfo", self._e._read_sysinfo()), daemon=True).start()
+        threading.Thread(target=self._e._bg_sysinfo, daemon=True).start()
         return True
 
     def pick_file(self):
@@ -5347,7 +5692,7 @@ def page_html(token=""):
     css = (web / "style.css").read_text(encoding="utf-8")
     js = (web / "app.js").read_text(encoding="utf-8")
     html = html.replace('<link rel="stylesheet" href="style.css">', f"<style>{css}</style>")
-    for name in ("test.js", "mgr.js", "extra.js", "apple.js", "office.js", "ciso.js", "fileown.js", "palette.js"):
+    for name in ("test.js", "mgr.js", "extra.js", "apple.js", "office.js", "ciso.js", "fileown.js", "palette.js", "v718.js"):
         html = html.replace(f'<script src="{name}"></script>', f"<script>{(web / name).read_text(encoding='utf-8')}</script>")
     html = html.replace('<script src="app.js"></script>', f"<script>window.__TOKEN={json.dumps(token)};</script><script>{js}</script>")
     if key is not None:
@@ -5512,14 +5857,23 @@ class App:
                 if self.eng.sysinfo:
                     break
                 time.sleep(1)
+            t0 = time.time()
+            for _ in range(120):                    # v7.18: chờ phần đọc chậm (bản quyền, pin, SMART, driver) ghép vào
+                if (self.eng.sysinfo or {}).get("slow"):
+                    break
+                time.sleep(1)
+            lines.append(f"sysinfo_slow: {bool((self.eng.sysinfo or {}).get('slow'))} sau {time.time() - t0:.0f}s thêm")
             js = ("JSON.stringify({errs: window.__errs, started: !!window.__started, rows: document.querySelectorAll('.arow').length,"
                   " groups: document.querySelectorAll('.gcard').length, title: document.getElementById('ptitle').textContent,"
                   " ver: document.getElementById('ver').textContent, navs: document.querySelectorAll('.nav').length,"
                   " tests: document.querySelectorAll('.tst').length, md: !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia),"
-                  " secure: window.isSecureContext, origin: location.origin})")
+                  " secure: window.isSecureContext, origin: location.origin, v718: typeof reportBox + typeof drvChip + typeof ciOemPick,"
+                  " predl: !!document.getElementById('bPreDl'), rep: !!document.getElementById('bReport')})")
             lines.append("UI: " + str(self.win.evaluate_js(js)))
             lines.append("sysinfo: " + json.dumps(self.eng.sysinfo, ensure_ascii=False))
             lines.append("checks: " + json.dumps(self.eng.checks))
+            lines.append("machine: " + json.dumps(self.api.machine_info(), ensure_ascii=False)[:400])
+            lines.append("disk_sig: " + str(self.api.disk_sig()))
             d = self.eng.power.disks()
             lines.append("disks: " + json.dumps(d, ensure_ascii=False)[:1500])
             lines.append("diskhealth: " + json.dumps(disk_health(), ensure_ascii=False)[:1200])

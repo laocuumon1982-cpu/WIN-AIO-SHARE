@@ -182,6 +182,31 @@ def check_github(src):
     return "ok", f"{tag} · {hit[0]}"
 
 
+def github_html(src):
+    """v7.18: lấy link file mới nhất qua trang HTML (dùng khi API GitHub hết 60 lượt / giờ). Trả (link, tag)."""
+    body = src.split(":", 1)[1].strip()
+    repo, _, pat = body.partition("|")
+    repo, _, tag = repo.strip().strip("/").partition("@")
+    s = _sess()
+    if not tag:
+        r = s.get(f"https://github.com/{repo}/releases/latest", timeout=TIMEOUT, allow_redirects=False)
+        m = re.search(r"/releases/tag/([^/?#]+)$", r.headers.get("Location", ""))
+        if not m:
+            raise RuntimeError(f"Không đọc được bản mới nhất của {repo} (GitHub trả mã {r.status_code})")
+        tag = m.group(1)
+    r = s.get(f"https://github.com/{repo}/releases/expanded_assets/{tag}", timeout=TIMEOUT)
+    r.raise_for_status()
+    from urllib.parse import unquote
+    links = re.findall(rf'href="(/{re.escape(repo)}/releases/download/[^"]+)"', r.text, re.I)
+    rx = re.compile(pat.strip() or r"\.(exe|msi|zip)$", re.I)
+    hit = [h for h in links if rx.search(unquote(h.rsplit("/", 1)[-1]))]
+    if "portable" in pat.lower():
+        hit.sort(key=lambda h: "portable" not in h.lower())
+    if not hit:
+        raise RuntimeError(f"Bản {tag} của {repo} không có file khớp mẫu '{pat}'")
+    return "https://github.com" + hit[0], unquote(tag)
+
+
 # ------------------------------------------------------------------ chạy
 def check_app(a, ctx):
     """a: dict nút (src, kind). ctx: winget(pkg) -> dict|None, resolve(src) -> (url, ver), embed_ok(name) -> bool."""

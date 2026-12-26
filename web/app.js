@@ -202,7 +202,7 @@ async function loadGroups() { const r = await api("groups"); G = r.groups; NCOL 
   if (!instT) { instT = 1; loadInstalled(); }
   api("link_status").then(x => { LINKS = (x && x.res) || {}; renderGroups(); }).catch(() => {}); }
 /* v7.14: kiểm tra link tải - nhãn LINK HỎNG (đỏ) / CẦN XEM (cam), danh sách nút hỏng để sửa */
-let LINKS = {};
+let LINKS = {}, CACHED = new Set();   // v7.18: nút đã tải sẵn bộ cài
 const linkBad = a => { const l = LINKS[a.id]; return l && (l.s === "bad" || l.s === "warn") ? l : null; };
 async function checkLinks() {
   const r = await runJob("links_check", "Kiểm tra link tải của mọi nút", []);
@@ -238,7 +238,7 @@ function renderGroups() {
       return `<div class="arow${hit ? "" : " hide"}" data-a="${a.id}"${ADMIN ? ' draggable="true"' : ""}>
         <span class="chk${picked.has(a.id) ? " on" : ""}" data-act="pick"></span>
         <button class="btn abtn" data-act="run" title="${esc(a.name + "\n" + (a.note ? a.note + "\n" : "") + (a.src || "Chưa có nguồn") + wver + lkt + (wbad ? "\n⚠ ID winget này không còn trong kho - Admin bấm ✎ để sửa" : ""))}">
-          <span class="ai">${esc(a.icon || "▫")}</span><span class="an">${esc(a.name)}</span>${l}${lk ? `<span class="lkb ${lk.s}">${lk.s === "bad" ? "LINK HỎNG" : "CẦN XEM"}</span>` : ""}<span class="cols"><span class="c-inst">${instTag(a)}</span><span class="c-upd">${updTag(a)}</span><span class="c-gpu">${gpuTag(a)}</span><span class="c-src"><span class="tag ${lk ? (lk.s === "bad" ? "bad" : "lwarn") : wbad ? "bad" : a.kind}">${lk ? (lk.s === "bad" ? "LINK HỎNG" : "CẦN XEM") : wbad ? "ID LỖI" : /^codeberg:/i.test(a.src || "") ? "CODEBERG" : /^page:/i.test(a.src || "") ? "MỚI NHẤT" : KIND[a.kind]}</span></span></span></button>
+          <span class="ai">${esc(a.icon || "▫")}</span><span class="an">${esc(a.name)}</span>${l}${lk ? `<span class="lkb ${lk.s}">${lk.s === "bad" ? "LINK HỎNG" : "CẦN XEM"}</span>` : ""}${CACHED.has(a.id) ? '<span class="cbx" title="Đã tải sẵn bộ cài - không có mạng vẫn cài được">📦</span>' : ""}<span class="cols"><span class="c-inst">${instTag(a)}</span><span class="c-upd">${updTag(a)}</span><span class="c-gpu">${gpuTag(a)}</span><span class="c-src"><span class="tag ${lk ? (lk.s === "bad" ? "bad" : "lwarn") : wbad ? "bad" : a.kind}">${lk ? (lk.s === "bad" ? "LINK HỎNG" : "CẦN XEM") : wbad ? "ID LỖI" : /^codeberg:/i.test(a.src || "") ? "CODEBERG" : /^page:/i.test(a.src || "") ? "MỚI NHẤT" : KIND[a.kind]}</span></span></span></button>
         <span class="mv adm"><button class="ed xs" data-act="aup" title="Đưa nút lên">▲</button><button class="ed xs" data-act="adown" title="Đưa nút xuống">▼</button></span>
         <button class="ed adm" data-act="edit" title="Sửa tên / nguồn">✎</button></div>`;
     }).join("");
@@ -864,10 +864,11 @@ function renderInfo() {
           <span class="chip cp" data-copy="${esc(pc.tag || "")}" title="Bấm để copy"><i>🏷️</i>Service Tag <b>${esc(pc.tag || "không có")}</b>${pc.tag ? " ⧉" : ""}</span>
           ${ip ? `<span class="chip cp" data-copy="${esc(ip)}" title="Bấm để copy"><i>🌐</i>IP <b>${esc(ip)}</b> ⧉</span>` : ""}
           ${pc.hwid ? `<span class="chip cp hwid" data-copy="${esc(pc.hwid.id)}" title="Hardware ID (HWID) do Win AIO tính từ phần cứng (${esc(pc.hwid.parts.join(", "))}).&#10;Cùng máy luôn ra mã này, cài lại Windows không đổi; thay mainboard thì đổi.&#10;Dùng để khóa bản quyền theo máy.${pc.hwid.weak ? "&#10;⚠ Mainboard không có serial riêng: cài lại Windows mã có thể đổi." : ""}&#10;Bấm để copy"><i>🔑</i>Hardware ID (HWID) <b>${esc(pc.hwid.id)}</b>${pc.hwid.weak ? " ⚠" : ""} ⧉</span>` : ""}
+          ${drvChip(si)}<span class="chip mhist" id="mHist" hidden title="Lịch sử máy này (theo Hardware ID): lần nào mang tới, đã cài gì, ghi chú"><i>🗂</i><b id="mHistN"></b></span>
         </div></div></div>
     <div class="hr">${ring("rCpu", "CPU", "#e0262a")}${ring("rRam", "RAM", "#2f7fa3")}${ring("rGpu", "GPU", "#7c3aed")}
       <div class="upt"><small>ĐÃ CHẠY</small><b id="upt">—</b><small id="ramtx"></small></div>
-      <div class="hbtn"><button class="btn sm" id="bSysRef">⟳ Làm mới</button><button class="btn sm" id="bSysCopy">⧉ Copy tất cả</button></div></div>`;
+      <div class="hbtn"><button class="btn sm" id="bSysRef">⟳ Làm mới</button><button class="btn sm" id="bSysCopy">⧉ Copy tất cả</button><button class="btn sm red" id="bReport" title="Biên bản bàn giao máy cho khách (PDF): thông tin máy, pin, ổ cứng, driver, phần mềm đã cài hôm nay">🧾 Báo cáo bàn giao</button></div></div>`;
   const slots = Math.max(ram.slots || 0, (ram.sticks || []).length);
   const slotHtml = slots ? `<div class="slots">${Array.from({length: slots}, (_, i) => { const st = (ram.sticks || [])[i];
     return st ? `<div class="slot on"><b>${st.size} GB</b><small>${esc(st.slot || "Khe " + (i + 1))}${st.maker && !/^0+$|unknown/i.test(st.maker) ? " · " + esc(st.maker) : ""}</small></div>`
@@ -885,13 +886,15 @@ function renderInfo() {
       <div class="logl" style="margin:0 0 4px">${esc(n.desc)}</div>${kv([["IPv4", n.ip], ["MAC", n.mac]])}</div>`).join("") || '<div class="logl">Không có mạng đang kết nối</div>', false, /wi-?fi|wireless|wlan|802\.11/i.test(((si.net || [])[0] || {}).name + " " + ((si.net || [])[0] || {}).desc) ? "wifi" : "lan"),
     scard("🪟", "#0f8fd8", "HỆ ĐIỀU HÀNH", kv([["Phiên bản", `${os.name} ${os.ver}`], ["Build", os.build], ["Kiến trúc", os.arch], ["Ngày cài Win", os.installed],
       ["Khởi động lúc", os.boot], ["Bản quyền", goodBad(os.license, /Đã/.test(os.license || "") ? true : /Chưa/.test(os.license || "") ? false : null), true],
-      ["BitLocker ổ C", goodBad(os.bitlocker, /BẬT/.test(os.bitlocker || "") ? false : /Tắt/.test(os.bitlocker || "") ? true : null), true]]), false, "os"),
+      ["BitLocker ổ C", goodBad(os.bitlocker, /BẬT/.test(os.bitlocker || "") ? false : /Tắt/.test(os.bitlocker || "") ? true : null), true],
+      ["Key BIOS", os.oem && os.oem.edition ? `<span class="cp" data-copy="${esc(os.oem.edition)}" title="Key Windows hãng gắn sẵn trong BIOS (bảng ACPI MSDM): cài đúng bản này Windows tự kích hoạt khi có mạng.&#10;${esc(os.oem.desc || "")}"><b>Windows ${esc(os.oem.edition)}</b> <em>${esc((os.oem.key || "").slice(-5))}</em></span>` : (si.slow ? "Không có" : ""), true]]), false, "os"),
     scard("🧩", "#d97706", "BO MẠCH & BẢO MẬT", kv([["Mainboard", [bd.maker, bd.product].filter(Boolean).join(" ")], ["BIOS", [bd.bios, bd.bios_date].filter(Boolean).join(" · ")],
       ["Chế độ khởi động", bd.mode ? pill(bd.mode, bd.mode === "UEFI" ? "t-done" : "t-skip") : "", true],
       ["Secure Boot", goodBad(bd.secure, bd.secure === "Bật" ? true : bd.secure === "Tắt" ? false : null), true],
       ["TPM", goodBad(bd.tpm && bd.tpm !== "Không có" ? "TPM " + bd.tpm : "Không có", bd.tpm && bd.tpm !== "Không có" ? true : null), true]]), false, "board"),
+    ...(si.battery ? [batCard(si.battery)] : []),
     scard("💽", "#0d9488", "LƯU TRỮ", `<div class="dgrid"><div>${(si.disks || []).map(d => `<div class="pdisk"><span class="di">${d.media === "HDD" ? "🗄️" : "⚡"}</span>
-        <div class="dx"><b>${esc(d.name)}</b><div class="chips3"><span>${esc([d.bus, d.media].filter(Boolean).join(" "))}</span><span>${gb(d.size)}</span></div></div>
+        <div class="dx"><b>${esc(d.name)}</b><div class="chips3"><span>${esc([d.bus, d.media].filter(Boolean).join(" "))}</span><span>${gb(d.size)}</span></div>${smartRow(d.smart)}</div>
         ${goodBad(d.health || "?", d.health === "Tốt" ? true : d.health ? false : null)}</div>`).join("")}</div>
       <div>${(si.vols || []).filter(v => v.bl === "locked").length ? `<div class="blwarn">🔒 Ổ ${(si.vols || []).filter(v => v.bl === "locked").map(v => esc(v.l) + ":").join(", ")} đang bị KHÓA BitLocker - cần mật khẩu / Recovery Key để mở</div>` : ""}
         ${(si.vols || []).map(v => { const used = v.size - v.free, pct = v.size ? Math.round(used / v.size * 100) : 0;
@@ -904,6 +907,10 @@ function renderInfo() {
   [30, 400, 1500].forEach(t => setTimeout(fitSys, t));
   $("bSysRef").onclick = () => { api("refresh_sysinfo"); ST.sysinfo = SYSI = null; SIV = null; infoShown = undefined; renderInfo(); };
   $("bSysCopy").onclick = () => { copyLocal(sysText(si)) && toast("Đã copy thông tin máy"); };
+  $("bReport").onclick = () => reportBox();
+  const dc = $("drvChip"); if (dc) dc.onclick = () => driversBox(si.drivers || []);
+  $("mHist").onclick = () => machineBox();
+  machineChip();
   live();
 }
 $("hero").addEventListener("click", e => { const c = e.target.closest(".cp"); if (c && c.dataset.copy) { copyLocal(c.dataset.copy); toast("Đã copy: " + c.dataset.copy); } });
@@ -916,7 +923,10 @@ function sysText(si) {
     ...(si.disks || []).map(d => `Ổ cứng: ${d.name} · ${d.bus} ${d.media} · ${gb(d.size)} · ${d.health}`),
     ...(si.vols || []).map(v => `Phân vùng ${v.l}: ${v.free} / ${v.size} GB trống`),
     `Mainboard: ${bd.maker} ${bd.product} · BIOS ${bd.bios} ${bd.bios_date} · ${bd.mode} · Secure Boot ${bd.secure} · TPM ${bd.tpm}`,
-    ...(si.net || []).map(n => `Mạng: ${n.name} · ${n.ip} · ${n.mac}`)].join("\n");
+    ...(si.net || []).map(n => `Mạng: ${n.name} · ${n.ip} · ${n.mac}`),
+    ...(os.oem && os.oem.edition ? [`Key BIOS: Windows ${os.oem.edition} (${os.oem.key || ""})`] : []),
+    ...(si.battery ? [`Pin: còn ${si.battery.health ?? "?"}% dung lượng gốc · ${si.battery.cycles || "?"} lần sạc`] : []),
+    ...(si.drivers || []).map(x => `Thiếu driver: ${x.name || "Thiết bị không rõ"} · ${x.id} · mã ${x.code}`)].join("\n");
 }
 let liveBusy = false;
 async function live() {
@@ -1090,6 +1100,8 @@ async function renderSettings() {
       <label class="ck"><input type="checkbox" id="sKeep" ${s.keep_installer ? "checked" : ""}> Giữ lại file cài đặt sau khi cài (lần sau cài lại không phải tải)</label>
       <label class="ck"><input type="checkbox" id="sWg" ${s.winget_auto ? "checked" : ""}> Mở tool tự kiểm tra winget, bản cũ thì tự cài bản mới (chạy ngầm)
         <span style="color:var(--muted)">· trên máy: ${esc(s.winget.cur || "chưa có")}${s.winget.latest ? " · mới nhất: " + esc(s.winget.latest) : ""}</span></label>
+      <label class="ck"><input type="checkbox" id="sPre" ${s.prefetch !== false ? "checked" : ""}> Tải trước phần mềm kế tiếp trong lúc đang cài phần mềm trước (cài cả loạt nhanh hơn)</label>
+      <div class="fr"><label>Tên cửa hàng (in trên báo cáo bàn giao)</label><input id="sShop" value="${esc(s.shop_name || "")}" placeholder="Hoàng Phát 360"></div>
       <div class="row-acts"><button class="btn green" id="sSave">✓ Lưu cài đặt</button></div></div>
     <div class="sec"><h4>🔗 KIỂM TRA LINK TẢI</h4><div class="d">Hỏi từng nguồn (winget, GitHub, Google Drive, MediaFire, trang web) xem còn tải được không - không tải cả file.
       Lần kiểm tra cuối: <b>${s.link_last ? new Date(s.link_last * 1000).toLocaleString("vi-VN") : "chưa kiểm tra"}</b></div>
@@ -1102,7 +1114,7 @@ async function renderSettings() {
       <div class="hint" style="margin-left:0;margin-top:8px">Dữ liệu đang dùng: ${esc(s.data_dir)}\\config.json + winaio.db. File .json (bản xuất cũ, chỉ có danh sách nút) vẫn nhập được.</div></div>`;
   $("sDirPick").onclick = async () => { const p = await api("pick_folder"); if (p) $("sDir").value = p; };
   $("sDirOpen").onclick = () => api("open_path", $("sDir").value);
-  $("sSave").onclick = async () => { await api("save_settings", {download_dir: $("sDir").value.trim(), keep_installer: $("sKeep").checked, winget_auto: $("sWg").checked, link_auto: $("sLk").checked}); toast("Đã lưu cài đặt"); renderSettings(); };
+  $("sSave").onclick = async () => { await api("save_settings", {download_dir: $("sDir").value.trim(), keep_installer: $("sKeep").checked, winget_auto: $("sWg").checked, link_auto: $("sLk").checked, prefetch: $("sPre").checked, shop_name: $("sShop").value.trim() || "Hoàng Phát 360"}); toast("Đã lưu cài đặt"); renderSettings(); };
   $("sLk").onchange = () => api("save_settings", {link_auto: $("sLk").checked});
   $("dLk").onclick = () => checkLinks();
   $("dLkR").onclick = async () => { LINKS = ((await api("link_status")) || {}).res || {}; linkReport(); };
@@ -1186,7 +1198,15 @@ $("dkList").onclick = async e => {
   if (r.ok) toast(r.msg); else dialog({title: "Chưa tháo được ổ", body: `<div class="msg">${esc(r.msg)}</div>`, buttons: [{text: "OK", cls: "red", def: true}]});
   loadDisks();
 };
-setInterval(() => { if (page === "power" && !document.hidden) loadDisks(); }, 6000);
+// v7.18: không chạy PowerShell đọc ổ mỗi 6 giây nữa - hỏi "dấu vân tay" ổ (rất nhẹ), có ổ cắm / rút mới đọc lại; 60 giây làm mới 1 lần
+let DSIG = null, DLAST = 0, dsBusy = false;
+setInterval(async () => {
+  if (page !== "power" || document.hidden || dsBusy) return;
+  dsBusy = true;
+  try { const sg = await api("disk_sig"); if (sg !== DSIG || Date.now() - DLAST > 60000) { DSIG = sg; DLAST = Date.now(); loadDisks(); } }
+  catch (e) { if (Date.now() - DLAST > 6000) { DLAST = Date.now(); loadDisks(); } }
+  finally { dsBusy = false; }
+}, 2000);
 
 /* ---------------------------------------------------------------- Cập nhật */
 async function checkUpd(silent) {
@@ -1240,6 +1260,14 @@ function progOnButton(cur, d, n) {                       // vệt tiến độ +
   let x = b.querySelector(".ppct"); if (!x) { x = document.createElement("span"); x.className = "ppct"; b.appendChild(x); }
   x.textContent = (downloading ? "⬇ " : "⚙ ") + Math.max(0, v) + "%";
 }
+function prefOnButton(pf) {                                  // v7.18: app kế tiếp đang được tải trước
+  document.querySelectorAll(".abtn.pref").forEach(b => { if (!(b.closest(".arow").dataset.a in pf)) { b.classList.remove("pref"); const x = b.querySelector(".pfpct"); if (x) x.remove(); } });
+  for (const [id, v] of Object.entries(pf)) {
+    const b = document.querySelector(`.arow[data-a="${id}"] .abtn`); if (!b || b.classList.contains("prog")) continue;
+    b.classList.add("pref"); let x = b.querySelector(".pfpct"); if (!x) { x = document.createElement("span"); x.className = "pfpct"; b.appendChild(x); }
+    x.textContent = v >= 100 ? "⏬ đã tải trước" : `⏬ tải trước ${Math.max(0, v)}%`;
+  }
+}
 let WGC = 0;
 document.addEventListener("click", e => { if (e.target.id === "upgN") setTimeout(() => { const t = $("mtabs").querySelector('[data-t="upgrade"]'); if (t) t.click(); }, 60); });
 function setUpgBadge(n) { for (const id of ["upgN", "upgB"]) { const b = $(id); if (b) { b.hidden = !n; b.textContent = n; } } }
@@ -1269,6 +1297,7 @@ async function tick() {
       frac = d === null ? n / 100 : (d * 0.5 + n * 0.5) / 100;
       progOnButton(cur, d, n);
     } else { bar("e-dl", 0, "—"); bar("e-in", 0, "—"); progOnButton(null); }
+    prefOnButton(ST.pref || {});
     bar("e-all", bn ? Math.min(100, Math.round(((bi - (cur ? 1 : 0) + frac) / bn) * 100)) : 0, run ? `Mục ${bi} / ${bn}` : (bn ? `Xong ${bn} mục` : "—"));
     const q = (ST.queue || []).length + (cur ? 1 : 0);
     $("s-run").textContent = q; $("s-done").textContent = ST.done_today;
