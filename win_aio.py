@@ -46,7 +46,7 @@ import w11b
 import curtain
 
 APP_TITLE = "WIN AIO"
-APP_VERSION = "v7.18"
+APP_VERSION = "v7.19"
 REPO = "laocuumon1982-cpu/WIN-AIO-SHARE"                       # nơi phát hành bản mới (nút Cập nhật)
 EXE_NAME = "Win AIO by Duy Anh.exe"
 IS_WIN = os.name == "nt"
@@ -185,7 +185,7 @@ PS_BTNS = [("🔷", f"Lệnh PowerShell {i}", "ps:", "", "Bật Admin, bấm ✎
 POTPLAYER = ("▶️", "PotPlayer", "winget:Daum.PotPlayer", "", "Trình xem phim PotPlayer chính chủ (winget tự cài bản 64-bit)")
 IDM_DRIVE = ("⬇️", "Internet Download Manager", "https://drive.google.com/file/d/1HHXdoAPBMA6HdCqVFxvyqbsPpk5hiWLa/view", "",
              "Trình tải file IDM (Google Drive của Duy Anh) - tự tải về rồi mở")
-NSFW_ZIP = "NSFWImageStudio-v4.9-CAI-MOI.zip"
+NSFW_ZIP = "NSFWImageStudio-v5.1-CAI-MOI.zip"
 NSFW = ("🖼️", "NSFW Image Studio", "embed:" + NSFW_ZIP, "", "Tool tạo ảnh AI chạy GPU của Duy Anh - file cài nhúng sẵn trong tool, cần ~35 GB ổ trống")
 PICVIEW = ("🖼️", "PicView", "winget:Ruben2776.PicView", "", "Cài vào ổ C và tự đặt làm trình xem ảnh mặc định")
 FONT_PACK = "https://github.com/minhhaibuitt/Caiwindao/releases/download/Tonghop/fontchu.zip"     # bộ font đầy đủ (VNI, TCVN3, SVN...)
@@ -1581,6 +1581,14 @@ class Store:
                                 (MACRO_CLEANER[2], MACRO_CLEANER[3], MACRO_CLEANER_OLD + "%", "%codeberg.org/yansuogaming/docm-remove%"))
                 self.commit(persist=False)
             done.add("t717a")
+            self.cfg["migrated"] = sorted(done)
+            self.save_config(persist=False)
+        if "t719a" not in done:
+            # v7.19: NSFW Image Studio dùng file cài v5.1 nhúng trong tool (thay v4.9)
+            with self.lock:
+                self.db.execute("UPDATE apps SET src=? WHERE src LIKE 'embed:NSFWImageStudio-%'", (NSFW[2],))
+                self.commit(persist=False)
+            done.add("t719a")
             self.cfg["migrated"] = sorted(done)
             self.save_config(persist=False)
         if "t716a" not in done:
