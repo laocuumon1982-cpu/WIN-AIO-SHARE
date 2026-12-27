@@ -46,7 +46,7 @@ import w11b
 import curtain
 
 APP_TITLE = "WIN AIO"
-APP_VERSION = "v7.19"
+APP_VERSION = "v7.20"
 REPO = "laocuumon1982-cpu/WIN-AIO-SHARE"                       # nơi phát hành bản mới (nút Cập nhật)
 EXE_NAME = "Win AIO by Duy Anh.exe"
 IS_WIN = os.name == "nt"
@@ -273,6 +273,8 @@ ISO_MG_PAGES = [
     ("🪟", "Windows 7", "windows_7_links", ""),
     ("📋", "Danh sách đầy đủ", "genuine-installation-media", "Windows, Office + mã kiểm tra"),
 ]
+# v7.20: Kho bộ cài WIN - trang ntriver.org (danh sách ISO / ESD Windows, Windows Server, Office bản gốc kèm mã SHA-256)
+ISO_NT = [("🪟", "Windows · Server · Office", "https://ntriver.org/download-windows-office", "ISO / ESD bản gốc RTM + SHA-256")]
 # Tab Web: nút mở trang web hay dùng (Admin sửa / thêm / xóa)
 DEFAULT_WEB = [     # (nhóm, icon, tên, link) - theo file sao lưu của Duy Anh (24/11/2026 22:24)
     ("HHTQ", "🌐", "HHTQ 4K", "https://drive.google.com/drive/folders/18dpeUzn7emXhJ2pGNNgNXVHuHewF32xY"),
@@ -4304,6 +4306,7 @@ class Api:
                 "quick": [{"label": q[0], "target": q[1]} for q in QUICK], "is_win": IS_WIN or FAKE,
                 "iso_langs": mgr.ISO_LANGS,
                 "iso_mg": [{"icon": i, "name": n, "url": ISO_MG + u, "note": d} for i, n, u, d in ISO_MG_PAGES],
+                "iso_nt": [{"icon": i, "name": n, "url": u, "note": d} for i, n, u, d in ISO_NT],
                 }
 
     def _full(self):

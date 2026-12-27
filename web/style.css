@@ -1841,3 +1841,7 @@ body.admin .abtn .cols{display:none}
 .mhl{display:flex;gap:8px;font-size:12.5px;padding:3px 0 3px 6px;border-left:2px solid var(--border)}.mhl span{color:var(--muted);width:40px;flex:none}.mhl i{font-style:normal}
 .mhl.install{border-color:#16a34a}.mhl.visit{border-color:#2f7fa3}.mhl.report{border-color:#e0262a}
 .abtn .pfpct{font-size:10.5px;font-weight:800;flex:none;color:#7c3aed;margin-left:4px}
+/* v7.20: khung nhật ký nền đen hẳn, chữ trắng to rõ - bỏ sọc màn hình CRT và quầng sáng quanh chữ */
+.log{background:#000;color:#f1f1f1;text-shadow:none;box-shadow:none;font-size:13.5px;line-height:1.55;-webkit-font-smoothing:antialiased}
+.crt::after{display:none}
+.log::-webkit-scrollbar-thumb{background:#4a4a4a;background-clip:padding-box}
